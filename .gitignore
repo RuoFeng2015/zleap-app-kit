@@ -7,3 +7,6 @@ packages/app-sdk/dist
 
 # Claude Code 子代理临时工作树，不入库
 .claude/worktrees/
+
+# 工作树软链（所有 worktree 都在 /Volumes/GM7/web/zleap-wt）
+/wt
