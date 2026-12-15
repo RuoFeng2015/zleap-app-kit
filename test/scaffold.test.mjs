@@ -56,6 +56,7 @@ test('参数解析', () => {
   assert.equal(parsed.install, false);
   assert.equal(parsed.yes, true);
   assert.equal(parsed.pm, 'pnpm');
+  assert.equal(parseArgs(['demo', '--mobile']).mobile, true);
   assert.throws(() => parseArgs(['--bogus']), /未知参数/);
 });
 
@@ -182,6 +183,30 @@ test('vanilla 模板：应用在 app/，共用部署脚本，占位符全部替�
 
 test('参数解析：--template vanilla', () => {
   assert.equal(parseArgs(['my-app', '--template', 'vanilla']).template, 'vanilla');
+});
+
+test('--mobile：两个模板都写 runtime.ui.mobile、viewport-fit 与底部安全区样式', () => {
+  for (const template of ['react-ts', 'vanilla']) {
+    const dir = join(mkdtempSync(join(tmpdir(), `zleap-mobile-${template}-`)), 'a');
+    scaffold({
+      templateDir: join(root, 'packages/create-zleap-app/templates', template),
+      targetDir: dir,
+      appid: 'zl0123456789abcdef',
+      name: '手机应用',
+      packageName: 'a',
+      cliPackage: '@zleap-ai/app-cli',
+      cliVersion: '0.12.0',
+      sdkPackage: '@zleap-ai/app-sdk',
+      mobile: true,
+    });
+    const manifestPath = join(dir, template === 'vanilla' ? 'app/manifest.json' : 'manifest.json');
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    assert.deepEqual(manifest.runtime.ui.mobile, { enabled: true }, template);
+    const html = readFileSync(join(dir, template === 'vanilla' ? 'app/index.html' : 'index.html'), 'utf8');
+    assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" \/>/, template);
+    const css = readFileSync(join(dir, template === 'vanilla' ? 'app/style.css' : 'src/index.css'), 'utf8');
+    assert.match(css, /var\(--zl-safe-area-inset-bottom\)/, template);
+  }
 });
 
 test('appid 可留空，两个模板都带 MCP 配置（不写死部署地址）', () => {

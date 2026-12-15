@@ -27,6 +27,21 @@ npm run deploy           # 构建 → 平台检查 → 上传开发版本（appi
 
 安装时平台会自动创建开发环境并开通数据库（`npm run deploy` 结束时会打印状态），然后从启动台打开应用。
 
+### 手机小程序（在 zleap-app 里运行）
+
+```bash
+npm create zleap-app@latest my-app -- --mobile
+```
+
+`--mobile` 会在 manifest 写入 `runtime.ui.mobile.enabled`，并把 `index.html` 的 viewport 改成 `viewport-fit=cover`、
+在应用样式里加一段底部安全区示例。部署后应用出现在 zleap-app「消息」页下拉的小程序面板里，不需要另写一套页面。
+
+手机端宿主新增 `zl.system`（窗口 / 设备 / 应用信息、胶囊矩形、`canIUse`、尺寸 / 主题 / 前后台事件）、
+`zl.ui`（toast / loading / modal / actionSheet / 导航栏）、`zl.nav`（exit / restart）与 `zl.auth.getSetting()`。
+安全区、状态栏、胶囊与窗口高度由宿主写到 `--zl-safe-area-inset-*`、`--zl-menu-button-*`、`--zl-window-height`，
+直接 `var()` 使用（未握手时 0px，桌面端无变化）。桌面端不支持的接口返回 `UNSUPPORTED_OPERATION`、`canIUse` 为 false，
+同一份代码两端都能跑；启动时先 `await zl.system.getWindowInfo()`，握手完成后 `canIUse` 才有结果。
+
 ### 让 AI 编程工具帮你开发
 
 脚手架生成的项目已经包含 `AGENTS.md` 和项目级 skills（`.agents/skills/`、`.claude/skills/`），

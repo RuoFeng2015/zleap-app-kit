@@ -14,7 +14,10 @@
   "runtime": {
     "ui": {
       "type": "iframe",
-      "entry": "index.html"
+      "entry": "index.html",
+      "mobile": {
+        "enabled": true
+      }
     },
     "capabilities": {
       "requires": [

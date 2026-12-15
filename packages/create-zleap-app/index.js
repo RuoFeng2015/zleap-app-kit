@@ -59,6 +59,7 @@ ${bold('create-zleap-app')} ${dim(`v${pkg.version}`)} — 创建 zleapOS 云开�
   --no-install      不安装依赖
   --no-skills       不在项目里安装 AI 编程工具 skills
   --no-git          不初始化 git 仓库
+  --mobile          开启手机小程序：manifest 写入 runtime.ui.mobile.enabled、viewport 与底部安全区样式
   -y, --yes         全部使用默认值，不提问
   -h, --help        显示帮助
 `;
@@ -153,8 +154,10 @@ async function main() {
       cliVersion: kit.cliVersion,
       sdkPackage: kit.sdkPackage,
       sdkVersion: kit.sdkVersion,
+      mobile: options.mobile,
     });
     console.log(green('✔ 项目文件已生成'));
+    if (options.mobile) console.log(green('✔ 已开启手机小程序（runtime.ui.mobile）'));
 
     if (options.target) {
       mkdirSync(join(targetDir, '.zleap'), { recursive: true });

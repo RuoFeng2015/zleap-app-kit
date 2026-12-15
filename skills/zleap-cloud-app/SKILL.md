@@ -70,6 +70,15 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 8. **明确失败优于假成功**：在 zleapOS 里不要用 mock 数据、假登录、吞错误让界面「看起来能用」。唯一例外是**预览模式**：浏览器直接打开（`npm run preview`）没有宿主时，模板用 `preview` 模块的示例数据渲染界面并显示「预览模式」横幅；不要把示例数据用到宿主里的失败兜底上。
 9. **凭据**：登录只能由用户在浏览器确认（`npm run login`），不要索要或输入密码，不要读取/打印 `~/.config/zleap-app/` 下的会话文件。会话按「OS 地址 + appid」分别保存：同时开发多个应用时，每个项目目录各登录一次，之后切换项目不用重新登录。
 
+## 手机小程序（在 zleap-app 里运行）
+
+- 让应用出现在 zleap-app「消息」页下拉的小程序面板：manifest 写 `"runtime": { "ui": { "mobile": { "enabled": true } } }`；`npx create-zleap-app --mobile` 会自动写入，并改好 `viewport-fit=cover` 与底部安全区样式。
+- 手机与桌面共用同一个 `runtime.ui.entry`，用响应式 CSS 和 `zl.system.getWindowInfo()` 适配，不要单独做手机入口。
+- 手机端新增：`zl.system.getWindowInfo / getDeviceInfo / getAppBaseInfo / getMenuButtonBoundingClientRect / getLaunchOptions / canIUse / onWindowResize / onThemeChange / onAppShow / onAppHide`，`zl.ui.showToast / hideToast / showLoading / hideLoading / showModal / showActionSheet / setNavigationBarTitle / setNavigationBarColor`，`zl.nav.exit / restart`，`zl.auth.getSetting`（只返回已同意项）。
+- 安全区、状态栏、胶囊与窗口高度由宿主写到 CSS 变量 `--zl-safe-area-inset-*`、`--zl-status-bar-height`、`--zl-menu-button-*`、`--zl-window-height`：直接 `var()` 使用，**不要用 `env(safe-area-inset-*)`**；未握手时是 0px，桌面端无变化。
+- 启动时先 `await zl.system.getWindowInfo()` 完成握手，之后 `canIUse('ui.showModal')` 才有结果；没有的能力返回 `UNSUPPORTED_OPERATION`，`canIUse` 为 false，同一份代码在桌面端仍可运行。
+- `zl.ui` 的界面只画在内容区，不覆盖原生导航栏与胶囊；`showLoading` 忘记 `hideLoading` 时宿主会兜底关闭，但仍应在 `finally` 里收尾。
+
 ## 界面：用官方样式，做完整的状态（外观与功能同样要验收）
 
 应用跑在 zleapOS 桌面窗口里，要和桌面其他应用看起来是一套。**不要写浏览器默认样式的输入框加按钮就交差。**

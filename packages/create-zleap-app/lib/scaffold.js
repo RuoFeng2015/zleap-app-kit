@@ -91,7 +91,7 @@ export function nodeVersionProblem(version = process.versions.node) {
 }
 
 export function parseArgs(argv) {
-  const out = { install: true, skills: true, git: true, yes: false, help: false, version: false, template: 'react-ts' };
+  const out = { install: true, skills: true, git: true, yes: false, help: false, version: false, mobile: false, template: 'react-ts' };
   const positional = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -125,6 +125,9 @@ export function parseArgs(argv) {
         break;
       case '--no-git':
         out.git = false;
+        break;
+      case '--mobile':
+        out.mobile = true;
         break;
       case '--yes':
       case '-y':
@@ -188,7 +191,7 @@ export function isEmptyDir(dir) {
 const escapeHTML = (text) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** 复制模板并替换占位符。返回写入的文件数。 */
-export function scaffold({ templateDir, targetDir, appid, appKey, name, packageName, cliPackage, cliVersion, sdkPackage, sdkVersion = cliVersion, year = new Date().getFullYear() }) {
+export function scaffold({ templateDir, targetDir, appid, appKey, name, packageName, cliPackage, cliVersion, sdkPackage, sdkVersion = cliVersion, year = new Date().getFullYear(), mobile = false }) {
   const skip = (rel) => /(^|[\\/])(node_modules|dist|out|\.zleap)([\\/]|$)/.test(rel);
   copyTree(templateDir, targetDir, skip);
   // 各模板共用的文件（部署脚本 scripts/zleap.mjs）只维护一份，放在 templates/_shared。
@@ -219,6 +222,44 @@ export function scaffold({ templateDir, targetDir, appid, appKey, name, packageN
   }
   const leftover = SUBSTITUTED.filter((rel) => existsSync(join(targetDir, rel)) && /__[A-Z_]+__/.test(readFileSync(join(targetDir, rel), 'utf8')));
   if (leftover.length) throw new Error(`模板占位符未替换完整：${leftover.join(', ')}`);
+  if (mobile) applyMobile(targetDir);
+}
+
+const MOBILE_VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />';
+const MOBILE_STYLE = `
+/* 手机小程序：宿主握手后把安全区写到 documentElement（未握手时 0px，桌面端无变化）。
+   底部操作区 / 列表留白直接用它，不要用 env(safe-area-inset-*)。 */
+.zl-page { padding-bottom: calc(48px + var(--zl-safe-area-inset-bottom)); }
+`;
+
+/**
+ * `--mobile`：为生成的项目开启手机小程序（manifest `runtime.ui.mobile.enabled`、viewport meta、
+ * 底部安全区 CSS 变量示例）。React 与 vanilla 两个模板都支持；重复调用结果一致。
+ */
+export function applyMobile(targetDir) {
+  const manifestPath = ['manifest.json', 'app/manifest.json'].map((rel) => join(targetDir, rel)).find(existsSync);
+  if (!manifestPath) throw new Error('找不到 manifest.json，无法开启手机小程序');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  manifest.runtime ??= {};
+  manifest.runtime.ui ??= {};
+  manifest.runtime.ui.mobile = { enabled: true };
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  for (const rel of ['index.html', 'app/index.html']) {
+    const file = join(targetDir, rel);
+    if (!existsSync(file)) continue;
+    const html = readFileSync(file, 'utf8').replace(/<meta name="viewport"[^>]*>/i, MOBILE_VIEWPORT);
+    writeFileSync(file, html);
+  }
+  for (const rel of ['src/index.css', 'app/style.css']) {
+    const file = join(targetDir, rel);
+    if (!existsSync(file)) continue;
+    let css = readFileSync(file, 'utf8');
+    if (!css.includes('--zl-safe-area-inset-bottom')) {
+      css = `${css.replace(/\s*$/, '\n')}${MOBILE_STYLE}`;
+      writeFileSync(file, css);
+    }
+  }
 }
 
 /** 把随包分发的 skills 复制到项目内各 AI 工具的 skills 目录。返回安装的 skill 名称。 */
