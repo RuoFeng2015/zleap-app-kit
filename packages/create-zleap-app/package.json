@@ -25,7 +25,7 @@
     "cliPackage": "@zleap-ai/app-cli",
     "cliVersion": "0.12.13",
     "sdkPackage": "@zleap-ai/app-sdk",
-    "sdkVersion": "0.12.4",
+    "sdkVersion": "0.13.0",
     "skillsRepo": "RuoFeng2015/zleap-app-kit"
   },
   "keywords": [
@@ -37,5 +37,6 @@
     "react",
     "vite",
     "agent-skills"
-  ]
+  ],
+  "sdkVersion": "0.13.0"
 }
