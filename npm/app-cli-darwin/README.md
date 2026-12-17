@@ -6,4 +6,4 @@
 npm i -D @zleap-ai/app-cli
 ```
 
-源码提交：`98fbe40a`，SHA-256：`75cc8459abbb729f075fa7276bf1cf6b44a14d473c50c8dad9a7fb4e1d91d41d`。
+源码提交：`8053a659`，SHA-256：`9891021622a37b6e35433d81d600b5452c0fb16509554c7504bc09f82a4b5d22`。

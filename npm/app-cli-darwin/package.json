@@ -1,6 +1,6 @@
 {
   "name": "@zleap-ai/app-cli-darwin",
-  "version": "0.12.13",
+  "version": "0.12.14",
   "description": "zleap-app 预编译二进制（darwin arm64 / x64），由 @zleap-ai/app-cli 自动选用",
   "license": "MIT",
   "repository": {
@@ -19,8 +19,8 @@
   ],
   "preferUnplugged": true,
   "zleapApp": {
-    "commit": "98fbe40a",
-    "sha256": "75cc8459abbb729f075fa7276bf1cf6b44a14d473c50c8dad9a7fb4e1d91d41d",
-    "source": "0bf5ecaedb99362373fde5a27e8e5d4870836a2ba6bf9fd6c5752b059499bae9"
+    "commit": "8053a659",
+    "sha256": "9891021622a37b6e35433d81d600b5452c0fb16509554c7504bc09f82a4b5d22",
+    "source": "2ce8cb58071acbc220d6eef631a26bb9bdd8c1c87106dc6839d7b2843d8a8638"
   }
 }
