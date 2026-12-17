@@ -951,3 +951,14 @@ const job = await zl.cloud.os.capabilities.invoke({
 - 版本管理（文档站 /console/release）
 - 日志（文档站 /console/logs）
 - [状态与错误码](status-codes.md)
+
+
+## 服务端访问控制、列表查询、原子变更与文档/RAG 接入模式
+
+- **服务端独占集合（`access_mode: "server_only"`）**：在 `data.policies.<col>` 声明 `"access_mode": "server_only"` 后，前端 iframe SDK 直连被拒（`DIRECT_ACCESS_FORBIDDEN`），仅声明权限的云函数可访问，用于实现服务端 RBAC / ABAC。
+- **云函数列表查询**：`zl.cloud.os.database.query` 支持 `operation: "query"`（`limit <= 100`，带 `filter`、`order_by`、`skip`、`projection`）。
+- **跨集合原子变更**：`zl.cloud.os.database.batchMutate({ operations, atomic: true, operation_id, request_id })` 支持单批最多 20 条写操作、最多跨 5 个集合，失败整批回滚。
+- **云函数受控能力调用**：`zl.cloud.os.capabilities.invoke({ capability, input, request_id })` 可调用已在 `provider.permissions.capabilities` 声明的平台内置能力（`os.notify.send`、`os.doc.process`、`os.rag.read`、`os.rag.write`、`os.org.directory.read`）。
+- **文档与表格接入的两种标准模式**：
+  1. **Knowledge Ingestion & RAG（SAG2 / MCP / Agent Retrieval）**：通过 `os.doc.to_sag_markdown` 将 `.xlsx`/`.csv`/`.docx`/`.pdf` 转为带行/页定位锚点与 `source_version` 的语义 Markdown，写入知识库（`os.rag.upsert` / `POST /api/v1/knowledge/ingest`），由 Agent 通过 MCP 或 `os.rag.search` 按 `allowed_partitions` 检索；
+  2. **Structured ETL & Cloud Database**：通过 `os.doc.parse_table` 解析表格，结合确定性规则预检后，以 `documents.mutate` / `documents.batch_mutate`（含 `expected_version` 乐观锁）写入云数据库集合。
