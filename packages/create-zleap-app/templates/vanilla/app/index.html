@@ -9,13 +9,19 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
+    <!-- 自绘顶栏：底色铺到窗口最上沿，交通灯落在左侧 --zl-titlebar-inset 的留白里；
+         data-zleap-drag 让整条顶栏空白处可拖窗口（titlebar.js 提供拖动）。 -->
+    <header class="zl-titlebar" data-zleap-drag>
+      <span class="zl-titlebar-title">__APP_NAME__</span>
+      <span class="zl-titlebar-spacer"></span>
+      <span id="status" class="zl-status" data-state="connecting">正在连接</span>
+    </header>
     <main class="zl-page">
       <header class="zl-header">
         <div>
-          <h1 class="zl-title">__APP_NAME__</h1>
+          <h1 class="zl-title">待办</h1>
           <p class="zl-subtitle">记下要做的事，完成后勾掉。</p>
         </div>
-        <span id="status" class="zl-status" data-state="connecting">正在连接</span>
       </header>
 
       <div id="preview" class="zl-alert zl-alert--info" role="status" hidden>
@@ -62,6 +68,7 @@
         </div>
       </section>
     </main>
+    <script src="./titlebar.js"></script>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

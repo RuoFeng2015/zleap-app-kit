@@ -363,13 +363,13 @@ function finish(appId, installed, diagnosis = null) {
   // 数据库还在开通时打开的窗口只握手一次，会一直停在「数据库还没就绪」：先说清要等它就绪再打开（2026-11-12 实测）。
   const cloudPending = Boolean(cloud && (!cloud.dev || !cloud.databaseReady));
   if (installed && cloudPending) {
-    steps.push('开发环境 / 数据库还在开通（通常一分钟内就绪）：先等一下，npm run status 看到数据库「已就绪」后再 npm run open。已经打开的窗口不会自动刷新，就绪后点窗口顶部「重新加载应用」。');
+    steps.push('开发环境 / 数据库还在开通（通常一分钟内就绪）：先等一下，npm run status 看到数据库「已就绪」后再 npm run open。已经打开的窗口不会自动刷新，就绪后点窗口右上角「⋯」里的「重新加载应用」。');
   }
   if (installed) steps.push('npm run open 在浏览器直接打开应用，用本人身份测试，不用发布（也可以从 zleapOS 启动台打开；已打开的窗口点「重新加载应用」）。');
   const background = backgroundCapabilityTitles(readJSON(manifestFile, {}));
   if (background.length > 0 && !diagnosis?.resource_preparation_required) {
     steps.push(
-      `有云函数 / 后台能力：第一次打开应用时会弹出「应用权限」，在「后台能力」里勾选 ${background.map((title) => `「${title}」`).join('、')} 再保存；没弹出或想改时点窗口顶部「权限」。不勾选时 callFunction 会报 BACKGROUND_CAPABILITY_UNAVAILABLE。`,
+      `有云函数 / 后台能力：第一次打开应用时会弹出「应用权限」，在「后台能力」里勾选 ${background.map((title) => `「${title}」`).join('、')} 再保存；没弹出或想改时点窗口右上角「⋯」里的「权限」。不勾选时 callFunction 会报 BACKGROUND_CAPABILITY_UNAVAILABLE。`,
     );
   }
   if (background.length > 0 && diagnosis?.resource_preparation_required) {
@@ -500,7 +500,7 @@ function openApp() {
     if (value.data_domain?.reason) console.log(`  ${value.data_domain.reason}`);
     // 新版 CLI 会带上数据库状态：还没就绪时窗口会停在「数据库还没就绪」，提前说清楚。
     if (value.database?.status && value.database.status !== 'ready') {
-      warn('数据库还在开通（通常部署后一分钟内就绪）：现在打开的窗口会显示「数据库还没就绪」且不会自动刷新，就绪后点窗口顶部「重新加载应用」；可以先 npm run status 确认。');
+      warn('数据库还在开通（通常部署后一分钟内就绪）：现在打开的窗口会显示「数据库还没就绪」且不会自动刷新，就绪后点窗口右上角「⋯」里的「重新加载应用」；可以先 npm run status 确认。');
     }
     console.log('  浏览器里还没登录 zleapOS 时先登录，登录后自动打开应用；改代码后 npm run deploy，再在窗口里点「重新加载应用」。');
     return;

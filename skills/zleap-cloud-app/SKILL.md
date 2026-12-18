@@ -93,8 +93,9 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 应用跑在 zleapOS 桌面窗口里，要和桌面其他应用看起来是一套。**不要写浏览器默认样式的输入框加按钮就交差。**
 
 1. **用官方样式 `zleap.css`**：模板已引入（vanilla `app/sdk/zleap.css`，React `import '@zleap-ai/app-sdk/zleap.css'`）。颜色、圆角、字号与桌面同源，**自动跟随桌面亮 / 暗**。
-   页面骨架 `zl-page` → `zl-header`（`zl-title` + `zl-subtitle` + `zl-status`）→ 若干 `zl-section`；控件用 `zl-btn`（`--primary` 每屏最多一个）、`zl-input` / `zl-textarea`、`zl-segmented`、`zl-list` / `zl-list-item`、`zl-card`、`zl-stats`、`zl-tag`、`zl-alert`、`zl-empty`、`zl-skeleton`、`zl-toast`。
+   页面骨架 `zl-titlebar` → `zl-page` → `zl-section`；控件用 `zl-btn`（`--primary` 每屏最多一个）、`zl-input` / `zl-textarea`、`zl-segmented`、`zl-list` / `zl-list-item`、`zl-card`、`zl-stats`、`zl-tag`、`zl-alert`、`zl-empty`、`zl-skeleton`、`zl-toast`。
    全部类与常用版式见 references/ui.md。自己的样式写在 `style.css` / `index.css`，颜色只用 `var(--zl-*)`，**不要写死色值**（暗色会坏）。
+1a. **窗口是沉浸式的：默认页面全幅，推荐应用自绘顶栏**。窗口没有浏览器标签栏、也没有壳层单独的一行标题：交通灯浮在左上角 120px、右上角 44px 是宿主的「⋯」菜单（权限 / 重新加载应用）。新应用一律在页面最前放 `<header class="zl-titlebar" data-zleap-drag>`（底色一直铺到窗口最上沿，交通灯就落在自己的顶栏里；模板已带），并用 `--zl-titlebar-bg` / `zl-titlebar--brand` 做品牌色；顶栏里不要重复放页面标题。不做顶栏的应用至少要保证左上 `120px × 44px`、右上 `44px × 44px` 不放可交互控件。详见 references/ui.md「窗口与顶栏」。
 2. **每块数据四种状态都要有**：加载中（`zl-skeleton`，不要空白）、出错（`zl-alert--danger` + 中文说明 + 重试）、空（`zl-empty`：图标 + 一句话 + 下一步）、有数据。
    操作时按钮 `aria-busy="true"` 防重复提交；成功用 `zl-toast` 轻提示；危险操作行内二次确认（不能用 `confirm`）。AI 生成这类耗时操作要显示进度文字。
 3. **信息层次**：主操作放在最显眼处；次要信息用 `zl-muted` / `zl-item-meta`；数字用 `zl-num`；长文本（AI 结果）用 `zl-prose`。不要所有东西同一个字号、同一个颜色堆在一起。
@@ -144,11 +145,11 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 | 开发环境未自动创建时 | 云开发控制台 → 概览 | 「创建开发环境」 |
 | 创建应用拿 `appid` | 云开发控制台 → 侧栏顶部应用切换下拉 | 「创建应用」 |
 | 添加协作开发者 | 云开发控制台 →「团队」→「成员」（管理员） | 「添加成员」，输入登录名、手机号或邮箱 |
-| 调整数据/文件/后台权限 | 应用窗口顶部 | 「权限」→「应用权限」对话框 →「保存并重新加载」（KV / 空间 / 通知在底部「管理其他权限」） |
+| 调整数据/文件/后台权限 | 应用窗口右上角「⋯」 | 「权限」→「应用权限」对话框 →「保存并重新加载」（KV / 空间 / 通知在底部「管理其他权限」） |
 | 看数据、建索引、备份 | 云开发控制台 → 数据库 | 「同步 Manifest 中的集合」、索引页 |
 | 签名、激活、上生产、分享 | 见 skill `zleap-cloud-app-release` | — |
 | 发布为线上版本 / 回退（appid 应用） | 云开发控制台 →「发布」→「版本管理」 | 「发布为线上版本」/「回退到此版本」 |
-| 用户授权头像昵称 / 手机号 / 邮箱 | 应用里调用 `zl.auth.authorize` 后的系统授权框 | 「允许」；撤销在窗口顶部「已授权信息」 |
+| 用户授权头像昵称 / 手机号 / 邮箱 | 应用里调用 `zl.auth.authorize` 后的系统授权框 | 「允许」；撤销在窗口右上角「⋯」里的「已授权信息」 |
 
 ## 5. 常见问题速查
 
@@ -161,7 +162,7 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 | --- | --- |
 | 连接超时 `CALL_TIMEOUT`、独立预览 | 不在 zleapOS 窗口里运行；部署后从启动台打开 |
 | `RESOURCE_NOT_READY` / SDK 没协商到 `document-core/1` | 当前数据域没有环境或数据库未就绪 → 等 1 分钟后重开应用；仍不行请用户在控制台概览检查开发环境与数据库 |
-| `SCOPE_FORBIDDEN` | 没授权（服务端原因 `CONSENT_REQUIRED` 等）→ 请用户点窗口顶部「权限」勾选保存；或 `requires` 没声明 |
+| `SCOPE_FORBIDDEN` | 没授权（服务端原因 `CONSENT_REQUIRED` 等）→ 请用户点窗口右上角「⋯」里的「权限」勾选保存；或 `requires` 没声明 |
 | `ENV_FORBIDDEN` | 部署已开放生产、应用还没有生产环境，非成员打不开 → 任一成员「发布为线上版本」（平台自动准备生产） |
 | `COLLECTION_NOT_FOUND`（上生产后） | 生产环境建了但没开通集合 → 重新「发布为线上版本」（生产库未就绪时发布会报 `PROD_DATABASE_NOT_READY`，稍后重试） |
 | `PUBLISHER_REQUIRED` | 非发布者访问开发数据域（默认只给发布者） |

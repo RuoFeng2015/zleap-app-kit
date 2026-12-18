@@ -19,11 +19,14 @@
 | `--zl-accent` / `--zl-accent-text` / `--zl-accent-subtle` | 主题色 / 主题色文字 / 主题色浅底 |
 | `--zl-success` `--zl-warning` `--zl-danger`（及 `-subtle`） | 成功 / 提醒 / 危险 |
 | `--zl-radius-sm/md/lg/xl`、`--zl-font-xs/sm/base/lg/xl`、`--zl-shadow` | 圆角、字号、阴影 |
+| `--zl-titlebar-height` / `--zl-titlebar-inset` / `--zl-titlebar-right-inset` | 自绘顶栏高度（44px）/ 左侧交通灯让位（120px）/ 右上角宿主「⋯」让位（44px） |
+| `--zl-titlebar-bg` / `--zl-titlebar-ink` | 自绘顶栏底色 / 文字色（默认跟卡片色，可改成品牌色） |
 
 ## 类
 
 | 分类 | 类 |
 | --- | --- |
+| 窗口顶栏 | `zl-titlebar`（`--brand` 品牌色底反白字）、`zl-titlebar-title`、`zl-titlebar-spacer`；顶栏元素加 `data-zleap-drag` 即整条空白处可拖窗口（见下「窗口与顶栏」） |
 | 版式 | `zl-page`（`--wide` / `--full`）、`zl-split`（左列表右详情）、`zl-header`、`zl-title`、`zl-subtitle`、`zl-section`、`zl-section-title`、`zl-stack`（`--sm`/`--lg`）、`zl-row`（`--between`/`--end`）、`zl-spacer`、`zl-grid`、`zl-divider` |
 | 卡片 | `zl-card`（`--flat` / `--interactive`）、`zl-card-title` |
 | 文字 | `zl-muted`、`zl-faint`、`zl-text-sm`、`zl-text-xs`、`zl-strong`、`zl-num`（等宽数字）、`zl-text-success`、`zl-text-danger`、`zl-ellipsis`、`zl-prose`（长文本 / AI 结果，保留换行） |
@@ -35,6 +38,62 @@
 | 空 / 加载 | `zl-empty`、`zl-empty-icon`、`zl-empty-title`、`zl-empty-text`、`zl-skeleton`、`zl-spinner` |
 | 数据 | `zl-stats`、`zl-stat`、`zl-stat-label`、`zl-stat-value`、`zl-progress`（内部 `<span style="width:40%">`） |
 | 动效 | `zl-enter`（新出现的块淡入，只加在第一次出现的块上，见下方提醒）；系统开启「减少动态效果」时自动关闭 |
+
+## 窗口与顶栏（沉浸式，新应用的默认形态）
+
+云开发应用跑在 zleapOS 的窗口里，**不是网页**：窗口顶部没有浏览器那样的标签栏，也没有壳层单独占一行的标题栏。
+
+- **默认（方案 A，什么都不用做）**：应用页面铺满整个窗口，从窗口最上沿开始画。交通灯（红黄绿）浮在窗口左上角 120px 宽的留白上，右上角 44px 是宿主的「⋯」菜单（权限 / 重新加载应用 / 已授权信息）。所以页面顶部两块要留空：**左上 `120px × 44px`、右上 `44px × 44px` 不放任何可交互控件或需要看清的文字**（`.zl-page` 的顶部内边距已够，别把按钮顶到窗口最上沿）。
+- **推荐：应用自绘顶栏（方案 B，最沉浸）**：把应用自己的顶栏用 `.zl-titlebar` 铺到窗口最上沿，交通灯就落在你的顶栏里，像原生 macOS 应用。做法：
+
+```html
+<!-- 页面最前（在 <main class="zl-page"> 之前），一层即可 -->
+<header class="zl-titlebar" data-zleap-drag>
+  <span class="zl-titlebar-title">应用名</span>
+  <span class="zl-titlebar-spacer"></span>
+  <!-- 这里可以放全局状态（zl-status）或少量按钮；右侧 44px 已由 .zl-titlebar 内距让给宿主「⋯」 -->
+  <span class="zl-status" data-state="ready">已连接</span>
+</header>
+```
+
+- `.zl-titlebar` 自己处理了：高 44px、通栏、左内距 `--zl-titlebar-inset`（120px，交通灯 + 拖动空白）、右内距 `--zl-titlebar-right-inset`（44px，宿主「⋯」）、吸顶（`position: sticky`）。
+- **品牌色铺到窗口最上沿**：给顶栏加 `zl-titlebar--brand`（主题色底、白字），或自己设 `--zl-titlebar-bg` / `--zl-titlebar-ink`（用变量，别写死色值，暗色才正确）。应用内容区仍是 `--zl-bg`，层次 = 一条有色顶栏 + 内容。
+- 顶栏里**不要重复放页面标题**：顶栏放应用名 + 全局状态，页面里 `zl-header` 放当前页的标题 / 说明 / 主操作。
+- **顶部拖动**：`data-zleap-drag` 的空白处按住就能拖窗口（等价 macOS 的标题栏拖动），按钮、链接、输入框等交互元素照常点击。需要这段脚本，放进应用（React 模板在 `src/titlebar.ts`，vanilla 模板在 `app/titlebar.js`，`main` 里已自动装上）；新建应用直接用模板即可，改已有应用时把这段脚本复制进去并在入口调用一次：
+
+```js
+// 自绘顶栏的窗口拖动：按下 [data-zleap-drag] 的空白处 → 通知 zleapOS 宿主拖窗口
+(() => {
+  const INTERACTIVE = 'button, a, input, textarea, select, label, [role="button"], [role="menuitem"], [contenteditable], [data-zleap-no-drag]';
+  let dragging = null;
+  window.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || dragging) return;
+    const target = event.target;
+    const bar = target && target.closest ? target.closest('[data-zleap-drag]') : null;
+    if (!bar || (target.closest && target.closest(INTERACTIVE))) return;
+    dragging = { pointerId: event.pointerId };
+    try { bar.setPointerCapture(event.pointerId); } catch {}
+    event.preventDefault();
+    window.parent.postMessage({ type: 'zleap:window-drag', phase: 'start', pointerId: event.pointerId,
+      x: event.clientX, y: event.clientY, screenX: event.screenX, screenY: event.screenY }, '*');
+  }, true);
+  window.addEventListener('pointermove', (event) => {
+    if (!dragging || event.pointerId !== dragging.pointerId) return;
+    window.parent.postMessage({ type: 'zleap:window-drag', phase: 'move', pointerId: event.pointerId,
+      screenX: event.screenX, screenY: event.screenY }, '*');
+  }, true);
+  const end = (event) => {
+    if (!dragging || event.pointerId !== dragging.pointerId) return;
+    const { pointerId } = dragging; dragging = null;
+    window.parent.postMessage({ type: 'zleap:window-drag', phase: 'end', pointerId }, '*');
+  };
+  window.addEventListener('pointerup', end, true);
+  window.addEventListener('pointercancel', end, true);
+})();
+```
+
+- 独立的网页 / 浏览器预览（`npm run preview`）没有宿主：拖动脚本无害，顶栏只是普通的一条 bar。
+- 什么时候只做方案 A 就行：游戏、画布、全屏媒体这类内容自己铺满的应用（顶部留空即可）；表单 / 列表 / 工具类应用建议加 `.zl-titlebar`。
 
 ## 版式
 
@@ -64,15 +123,18 @@ export function h(tag, props = {}, ...children) {
 HTML 里只放固定的骨架，状态和数据由脚本填：
 
 ```html
+<!-- 自绘顶栏（推荐）：底色铺到窗口最上沿，交通灯落在左侧让位里；data-zleap-drag 让空白处可拖窗口 -->
+<header class="zl-titlebar" data-zleap-drag>
+  <span class="zl-titlebar-title">应用名</span>
+  <span class="zl-titlebar-spacer"></span>
+  <span id="titlebar-status" class="zl-status" data-state="connecting">正在连接</span>
+</header>
 <main class="zl-page">
   <header class="zl-header">
     <div>
-      <h1 class="zl-title">应用名</h1>
-      <p class="zl-subtitle">一句话说明这个应用做什么</p>
+      <h1 class="zl-title">待办</h1>
+      <p class="zl-subtitle">一句话说明这个页面做什么</p>
     </div>
-    <span id="status" class="zl-status" data-state="connecting">
-      正在连接
-    </span>
   </header>
   <div id="error" class="zl-alert zl-alert--danger" role="alert" hidden>
     <div><strong id="error-title"></strong><span id="error-text"></span></div>
@@ -301,4 +363,5 @@ const bar = (percent) =>
 2. 有数据、空、加载中、出错四种状态都能看到合理的界面（地址加 `?preview=slow` 看加载中、`?preview=error` 看出错；OS 接口和 AI 的示例在 `preview` 模块的 `OS_SAMPLE` 里，可以写成按请求返回的函数）；
 3. 窗口缩窄到 400px 左右不出现横向滚动、按钮不挤成两行；
 4. 只用 `--zl-*` 变量取色；每屏最多一个 `zl-btn--primary`；
-5. 部署后在 zleapOS 里打开再看一眼（真实数据量、真实错误提示）。
+5. 顶部有自绘顶栏（`.zl-titlebar[data-zleap-drag]`）——没有的话确认页面左上 `120px × 44px` 与右上 `44px × 44px` 没放可交互控件（交通灯与宿主「⋯」的位置）；顶栏空白处能拖窗口；
+6. 部署后在 zleapOS 里打开再看一眼（真实数据量、真实错误提示）。

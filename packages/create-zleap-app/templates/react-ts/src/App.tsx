@@ -15,13 +15,20 @@ export function App() {
     state.status === 'preview' || (state.status === 'ready' && hasProfile(state.capabilities, 'document-core/1'));
 
   return (
-    <main className="zl-page">
+    <>
+      {/* 自绘顶栏：底色铺到窗口最上沿，交通灯落在左侧 --zl-titlebar-inset 的留白里；
+          data-zleap-drag 让整条顶栏空白处可拖窗口（main.tsx 装了拖动脚本）。 */}
+      <header className="zl-titlebar" data-zleap-drag>
+        <span className="zl-titlebar-title">{manifest.name}</span>
+        <span className="zl-titlebar-spacer" />
+        <ConnectionStatus status={state.status} />
+      </header>
+      <main className="zl-page">
       <header className="zl-header">
         <div>
-          <h1 className="zl-title">{manifest.name}</h1>
+          <h1 className="zl-title">待办</h1>
           <p className="zl-subtitle">记下要做的事，完成后勾掉。</p>
         </div>
-        <ConnectionStatus status={state.status} />
       </header>
 
       {state.status === 'preview' ? (
@@ -45,12 +52,13 @@ export function App() {
       {state.status === 'ready' && !ready ? (
         <Alert tone="warning" title="数据库还没就绪">
           开发环境和数据库通常在部署后一分钟内开通完成。这个窗口只在打开时检查一次，不会自动刷新：
-          稍等片刻后点窗口顶部「重新加载应用」。重新加载后仍是这样，再检查窗口顶部「权限」里是否勾选了数据读写。
+          稍等片刻后点右上角「⋯」里的「重新加载应用」。重新加载后仍是这样，再检查「⋯」→「权限」里是否勾选了数据读写。
         </Alert>
       ) : null}
       {state.status === 'connecting' ? <ListSkeleton /> : null}
       {ready ? <TodoBoard /> : null}
-    </main>
+      </main>
+    </>
   );
 }
 
