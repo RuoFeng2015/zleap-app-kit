@@ -471,7 +471,7 @@ Manifest 校验器接受 `^[a-zA-Z][a-zA-Z0-9_.-]*$`（≤128），但**数据�
 | `read`        | 记录读取规则表达式，≤2048 字符，可选                                                                     |
 | `write`       | 记录写入规则表达式，≤2048 字符，可选                                                                     |
 
-在 `data.schemas.<集合键>.properties.<字段>` 里声明 `"x-zleap-unique": true` 可启用服务端唯一索引约束，重复写入返回 `DUPLICATE_KEY`（409）。
+在集合顶层 schema（`data.schemas.<集合键>`，即 `type: "object"` 层，**不是** `properties.<字段>` 内）声明二维字符串数组 `"x-zleap-unique": [["emp_no"]]`（支持复合唯一键如 `[["dept_id", "emp_no"]]`），可启用服务端唯一约束，重复写入返回 `DUPLICATE_KEY`（409）。
 
 注意：
 
