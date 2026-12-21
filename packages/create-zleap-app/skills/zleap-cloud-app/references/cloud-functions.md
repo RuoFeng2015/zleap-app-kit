@@ -226,10 +226,10 @@ export async function main(event, context) {
 | `zl.cloud.init({ env: zl.cloud.DYNAMIC_CURRENT_ENV })` | 建议第一行调用。只接受 `env: DYNAMIC_CURRENT_ENV` 或不传；写 `'dev'` 等会抛 `ENV_MISMATCH`                                                       |
 | `zl.cloud.getContext()`                                | 本次调用的上下文（见下表）                                                                                                                       |
 | `zl.cloud.getLogger()`                                 | 结构化日志                                                                                                                                       |
-| `zl.cloud.os.database.query(args)`                     | 读：支持 `get` 单条/列表（单条支持 `throwOnNotFound: false` 未命中返回 `{ list: [], found: false }`）、`query` 列表筛选（等同 `get` 省略 `document_key`，含 `contains` 模糊匹配）、`count` 计数、`aggregate` 分组聚合（`group_by` + `metrics`：`count/sum/avg/min/max`） |
+| `zl.cloud.os.database.query(args)`                     | 读：支持 `get` 单条（支持 `throwOnNotFound: false` 未命中返回 `null`）、`count` 计数、`query` 列表筛选（含 `contains` 模糊匹配）、`aggregate` 分组聚合（`group_by` + `count/sum/avg/min/max`） |
 | `zl.cloud.os.database.mutate(args)`                    | 写：`add` / `set` / `update` / `remove`（配合 schema `x-zleap-unique` 触发 `DUPLICATE_KEY` 唯一拦截）                                             |
-| `zl.cloud.os.database.batchMutate(args)`               | 跨集合原子批量变更（单批 1–20 条，最多跨 5 个集合，需 `operation_id` 与 `request_id`）                                                            |
-| `zl.cloud.os.capabilities.invoke(args)`                | 调用已在 `provider.permissions.capabilities` 声明的平台内置能力（如 `os.doc.to_sag_markdown`、`os.rag.search`、`os.rag.upsert`、`os.notify.dispatch`、`os.org.members`） |
+| `zl.cloud.os.database.batchMutate(args)`               | 跨集合原子批量变更（单批 1–20 条，最多跨 5 个集合）                                                                                              |
+| `zl.cloud.capabilities.invoke(args)`                   | 调用已在 `provider.permissions.capabilities` 声明的平台内置能力（如 `os.doc.to_sag_markdown`、`os.rag.search`、`os.rag.upsert`、`os.agent.complete`、`os.notify.dispatch`、`os.org.members`） |
 | `await zl.cloud.auth.getOpenId()`                      | 调用者在本应用里的 `openid`（与页面 `zl.auth.getIdentity()` 一致，不需要用户同意；无 `permissions.data` 的纯计算/鉴权函数也可调用）              |
 | `await zl.cloud.auth.getRoles()`                       | 调用者在当前应用下被授予的业务角色 ID 列表（配合 `manifest.roles` 声明式 RBAC，本地可用 `--roles` 注入）                                        |
 | `await zl.cloud.auth.getUserInfo()`                    | `{ openid, appid, scopes, profile?, phone?, email? }`：用户在页面授权框里同意过的信息，没同意的项不返回                                          |
@@ -244,7 +244,7 @@ export async function main(event, context) {
 | `jobId`                                 | 作业编号                                                                                                                              |
 | `attemptId`                             | 本次尝试编号（重试时不同）                                                                                                            |
 | `appId` / `environmentId` / `bindingId` | 应用、环境、数据绑定 ID                                                                                                               |
-| `userId`                                | **已废弃**：平台内部用户 ID，不要用它区分业务用户；请使用 `await zl.cloud.auth.getOpenId()` 与文档自带的 `_openid` |
+| `userId`                                | **已废弃**：平台内部用户 ID。当前服务端 SDK 没有 `auth` 命名空间，不要用它区分业务用户；用文档自带的 `_openid`，或由页面传入 `openid` |
 | `traceId`                               | 链路追踪 ID                                                                                                                           |
 | `deadlineAt`                            | 截止时间（秒级时间戳）；过了之后 SDK 调用抛 `FUNCTION_DEADLINE_EXCEEDED`                                                              |
 
@@ -288,34 +288,17 @@ const drafts = await zl.cloud.os.database.query({
 });
 ```
 
-```js
-// 列表条件筛选（operation 用 'get' 或 'query' 均可，省略 document_key）
-const rows = await zl.cloud.os.database.query({
-  collection: 'drafts',
-  operation: 'get',
-  filter: { op: 'neq', field: 'status', value: 'archived' },
-  order_by: [{ field: 'updated_at', direction: 'desc' }],
-  limit: 100,
-  skip: 0,
-  request_id: `${context.invocationId}:list`.slice(0, 128),
-});
+可用参数：`collection`、`operation`（`get` / `count`，不写按 `get`）、`document_key`、`filter`、`request_id`。
 
-// 分组聚合（注意指标数组字段名是 metrics，不是 aggregations）
-const stats = await zl.cloud.os.database.query({
-  collection: 'drafts',
-  operation: 'aggregate',
-  filter: { op: 'neq', field: 'status', value: 'archived' },
-  group_by: ['status'],
-  metrics: [{ op: 'count', as: 'cnt' }],
-  request_id: `${context.invocationId}:agg`.slice(0, 128),
-});
-```
-
-可用参数：`collection`、`operation`（`get` / `query` / `count` / `aggregate`，不写按 `get`）、`document_key`（单条点查时传；点查可配 `throwOnNotFound: false`）、`filter`、`order_by`、`projection`、`limit`、`skip`、`group_by`、`metrics`、`request_id`。
-
-> **`query` / `count` / `aggregate` 都要在 provider 里声明 `query` 动作**（注意）
+> **`count` 要在 provider 里声明 `query` 动作**（注意）
 >
-> 数据网关把 `operation: 'count'`、`operation: 'aggregate'` 和 `operation: 'query'` 按 **`query`** 动作核对，把单条/默认 `get` 按 **`get`** 动作核对：provider 的 `permissions.data[].actions` 建议按需同时声明 `["get", "query"]`。
+> 数据网关把 `operation: 'count'` 按 **`query`** 动作核对：provider 的 `permissions.data[].actions` 只写了 `"count"` 会被拒
+> （「云函数数据动作未在发布声明中授权」）。要计数就写 `"actions": ["query"]`（或同时写 `"count", "query"`）。
+
+> **云函数里只能 `get` 单条或 `count` 计数**（注意）
+>
+> 函数数据网关只接受 `get` 和 `count` 两种读操作，写 `operation: 'query'` 会被拒（`GATEWAY_QUERY_OPERATION_UNSUPPORTED`）。
+> 需要列出多条数据时，在前端用 SDK 查询后把 `document_key` 传给函数逐条 `get`，或改用 `logic_unit` / `builtin` provider。
 
 > **`request_id` 必填**（危险）
 >

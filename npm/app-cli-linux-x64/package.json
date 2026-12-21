@@ -18,8 +18,8 @@
   ],
   "preferUnplugged": true,
   "zleapApp": {
-    "commit": "d1fdab4e0",
-    "sha256": "5d0ce64f1ba8fc03b0edd71dd8680e14cfb356d9bbdb641972943197e661d0ed",
-    "source": "8375aa3871daccb3c153564127197443599bb25d74c47a16294a510b8d34e6ff"
+    "commit": "1f6c6844b",
+    "sha256": "cd3c7d946cd74df7f2faef5a41830b43444c6babbd227d3ec47b6198afe70441",
+    "source": "e0bff976789939f13dc1ac3ae58351fe19669a2d1de145726b83e0a43292cc63"
   }
 }

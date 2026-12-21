@@ -1,30 +1,30 @@
 {
   "darwin": {
     "file": "bin/zleap-app",
-    "sha256": "ba33bd73579fd8320f9fbbd231b2169d209169efc58b28fa7d7dd886182e46c7",
-    "commit": "d1fdab4e0",
-    "source": "8375aa3871daccb3c153564127197443599bb25d74c47a16294a510b8d34e6ff",
-    "sdk": "0729e19b571e8bba7566c5c1c7302bdb3a75763d0a37757dcda743d6f7110f23"
+    "sha256": "7affe10d1e71720cc242940a0abc00c19e416b7b09078e6cab5c7d7e61591378",
+    "commit": "1f6c6844b",
+    "source": "e0bff976789939f13dc1ac3ae58351fe19669a2d1de145726b83e0a43292cc63",
+    "sdk": "22373a3d5eb08414ca30c898f6a5dd0d1f3518a46262aedfc675cc2c9ccc7a78"
   },
   "linux-x64": {
     "file": "bin/zleap-app",
-    "sha256": "5d0ce64f1ba8fc03b0edd71dd8680e14cfb356d9bbdb641972943197e661d0ed",
-    "commit": "d1fdab4e0",
-    "source": "8375aa3871daccb3c153564127197443599bb25d74c47a16294a510b8d34e6ff",
-    "sdk": "0729e19b571e8bba7566c5c1c7302bdb3a75763d0a37757dcda743d6f7110f23"
+    "sha256": "cd3c7d946cd74df7f2faef5a41830b43444c6babbd227d3ec47b6198afe70441",
+    "commit": "1f6c6844b",
+    "source": "e0bff976789939f13dc1ac3ae58351fe19669a2d1de145726b83e0a43292cc63",
+    "sdk": "22373a3d5eb08414ca30c898f6a5dd0d1f3518a46262aedfc675cc2c9ccc7a78"
   },
   "linux-arm64": {
     "file": "bin/zleap-app",
-    "sha256": "27507ec9fa1743ebc65157fee213972d28d1b0c7e3d7fddac5c8d267222b287a",
-    "commit": "d1fdab4e0",
-    "source": "8375aa3871daccb3c153564127197443599bb25d74c47a16294a510b8d34e6ff",
-    "sdk": "0729e19b571e8bba7566c5c1c7302bdb3a75763d0a37757dcda743d6f7110f23"
+    "sha256": "7fd5461707ed0fbdbe99250a88d245605d4a89ba10a746bc2304c935106a9beb",
+    "commit": "1f6c6844b",
+    "source": "e0bff976789939f13dc1ac3ae58351fe19669a2d1de145726b83e0a43292cc63",
+    "sdk": "22373a3d5eb08414ca30c898f6a5dd0d1f3518a46262aedfc675cc2c9ccc7a78"
   },
   "win32-x64": {
     "file": "bin/zleap-app.exe",
-    "sha256": "9ee3db12c7b9845e9a4e3b5a197b85d6f50da2f52e8321ccb4fc930d93efc2fa",
-    "commit": "d1fdab4e0",
-    "source": "8375aa3871daccb3c153564127197443599bb25d74c47a16294a510b8d34e6ff",
-    "sdk": "0729e19b571e8bba7566c5c1c7302bdb3a75763d0a37757dcda743d6f7110f23"
+    "sha256": "b111d1bb7b28c559a26c95bb1b646cd5b2e27be49159d18494176c702a6f54cf",
+    "commit": "1f6c6844b",
+    "source": "e0bff976789939f13dc1ac3ae58351fe19669a2d1de145726b83e0a43292cc63",
+    "sdk": "22373a3d5eb08414ca30c898f6a5dd0d1f3518a46262aedfc675cc2c9ccc7a78"
   }
 }
