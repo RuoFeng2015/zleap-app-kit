@@ -55,7 +55,7 @@ AI 能做的是命令与代码，界面操作要请用户完成：
 - `managed_function` 必须绑定就绪发布，否则 `FUNCTION_RELEASE_REQUIRED`；`builtin`、`logic_unit` 在开发环境不需要。
 - 切换到新版本后旧会话失效（`RELEASE_UNAVAILABLE`），宿主会自动重开。
 - 云函数里 `zl.cloud.os.database.query` / `mutate` **都必须带 `request_id`**（非空、≤128，用 `` `${context.invocationId}:用途` ``），否则网关拒绝、未捕获时整次调用 `USER_EXCEPTION`。
-- 云函数里读操作只有 `get`（单条）和 `count`（计数，可带 `filter`）；`operation: 'query'` 会被拒（`GATEWAY_QUERY_OPERATION_UNSUPPORTED`）。
+- 云函数读操作支持 `get`（单条或省略 `document_key` 的列表筛选）、`query`（列表筛选）、`count`（计数）与 `aggregate`（分组聚合，`group_by` + `metrics`）；其中 `query` / `count` / `aggregate` 需在 `permissions.data[].actions` 声明 `"query"`。
 - 触发器 `id` 只能是 `^[a-z][a-z0-9_]{0,63}$`（**不能有 `-`**）：上传不报错，但启用时会被拒。
 - 升级到新版本后，已启用的触发器会变成停用（`authorization_changed`），要在新版本上重新启用。
 - 函数里 `query` / `mutate` 失败时 `error.code` 是错误码、`error.message` 是平台给的中文说明（含具体上限）；先 `try/catch` 把它放进返回值

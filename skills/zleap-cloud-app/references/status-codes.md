@@ -356,7 +356,7 @@
 | error.code                                                                                                         | 原因                                                            |
 | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
 | `GATEWAY_REQUEST_ID_INVALID`                                                                                       | 缺少 `request_id` 或超过 128 字符（`query` 和 `mutate` 都必填） |
-| `GATEWAY_QUERY_OPERATION_UNSUPPORTED`                                                                              | 读操作只支持 `get` 和 `count`                                   |
+| `GATEWAY_QUERY_OPERATION_UNSUPPORTED`                                                                              | 读操作仅支持 `get`、`count`、`query`、`aggregate`               |
 | `GATEWAY_MUTATION_UNSUPPORTED`                                                                                     | 写操作只支持 `add` / `set` / `update` / `remove`                |
 | `GATEWAY_OPERATION_ID_INVALID`                                                                                     | `operation_id` 不符合 `op_<10 位秒>_<32 位十六进制>`            |
 | `GATEWAY_COLLECTION_INVALID`                                                                                       | 集合名非法或使用了保留前缀（`sys_`、`ac_`、`t_`）               |
@@ -365,7 +365,9 @@
 | `GATEWAY_BODY_TOO_LARGE`、`GATEWAY_RESPONSE_TOO_LARGE`                                                             | 请求或返回超过 256 KiB                                          |
 | `FUNCTION_DEADLINE_EXCEEDED`                                                                                       | 已过本次调用的截止时间                                          |
 | `GATEWAY_DISPATCH_FAILED`                                                                                          | 数据服务暂时不可用，请稍后重试                                  |
-| `RUNTIME_GATEWAY_UNAVAILABLE`                                                                                      | 本次调用没有数据绑定，函数里不能访问数据库                      |
+| `RUNTIME_GATEWAY_BINDING_UNAVAILABLE`                                                                              | 本次调用未声明数据权限（无数据绑定），仅允许 `auth.userinfo`，禁止访问数据面 |
+| `RUNTIME_GATEWAY_UNAVAILABLE`                                                                                      | 运行时网关未建立或节点未开启 gateway 网络策略                   |
+| `DUPLICATE_KEY`                                                                                                    | 写入违反集合 schema 中 `x-zleap-unique: true` 唯一约束          |
 
 `zleap-app invoke` 调用的能力没在该环境启用时返回 40900 `CAPABILITY_NOT_ACTIVE`「该后台能力未在此环境启用」，
 `data.next` 说明需要用户在应用窗口的「权限」里启用后台能力（开发工具不代为启用）。

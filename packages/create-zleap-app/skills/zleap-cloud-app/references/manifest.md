@@ -75,7 +75,8 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 | `execution`     | ✅   | 枚举   | `foreground` / `headless` / `both`，必须与 `runtime` 一致                                                                                 |
 | `runtime`       | ✅   | 对象   | 运行环境声明（见下）                                                                                                                      |
 | `background`    |      | 对象   | 后台运行模式，默认 `{ "on_install": "disabled", "modes": [] }`                                                                            |
-| `triggers`      |      | 对象   | 触发器声明，默认 `{ "scheduled": [], "events": [] }`                                                                                      |
+| `triggers`      |      | 对象   | 触发器声明，默认 `{ "scheduled": [], "events": [], "webhook": [] }`                                                                        |
+| `roles`         |      | 数组   | 声明式业务角色列表（`[{ "id": "hr_staff", "title": "人事专员" }]`），云函数内通过 `zl.cloud.auth.getRoles()` 读取，实现服务端 RBAC 隔离      |
 | `events`        |      | 对象   | 事件发布与订阅，默认 `{ "publishes": [], "subscribes": [] }`                                                                              |
 | `data`          |      | 对象   | 数据集合、集合 Schema 与访问规则（见下）                                                                                                  |
 | `resources`     |      | 对象   | 资源限制，默认 `{ "max_concurrency": 1 }`                                                                                                 |
@@ -463,11 +464,14 @@ Manifest 校验器接受 `^[a-zA-Z][a-zA-Z0-9_.-]*$`（≤128），但**数据�
 
 `policies.<集合键>` 的字段：
 
-| 字段        | 说明                                                            |
-| ----------- | --------------------------------------------------------------- |
-| `partition` | `private`（默认）/ `shared`；`app` 目前**未开放**，写了会被拒绝 |
-| `read`      | 记录读取规则表达式，≤2048 字符，可选                            |
-| `write`     | 记录写入规则表达式，≤2048 字符，可选                            |
+| 字段          | 说明                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| `partition`   | `private`（默认）/ `shared`；`app` 目前**未开放**，写了会被拒绝                                          |
+| `access_mode` | `client_and_server`（默认，前端 SDK 与云函数均可访问）/ `server_only`（强隔离：仅托管云函数可读写，前端直连一律 403） |
+| `read`        | 记录读取规则表达式，≤2048 字符，可选                                                                     |
+| `write`       | 记录写入规则表达式，≤2048 字符，可选                                                                     |
+
+在 `data.schemas.<集合键>.properties.<字段>` 里声明 `"x-zleap-unique": true` 可启用服务端唯一索引约束，重复写入返回 `DUPLICATE_KEY`（409）。
 
 注意：
 

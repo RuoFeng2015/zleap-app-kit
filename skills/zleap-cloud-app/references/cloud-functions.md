@@ -53,10 +53,11 @@ zleap-app fn logs [调用编号]                                # 开发环境�
 
 **`fn run <名称>`** 用本机 Node（至少 22.15，建议与平台一致用 24）运行，加载方式和平台沙箱相同：
 
-- 数据库调用落到本地文件 `.zleap/fn-data.json`，不连 OS。这个文件可以手工编辑当作种子数据；`--reset-data` 清空，`--user` 换本地调用用户（影响 `getOpenId()` 的返回值）。
+- 数据库调用落到本地文件 `.zleap/fn-data.json`，不连 OS。这个文件可以手工编辑当作种子数据；`--reset-data` 清空，`--user` 换本地调用用户（影响 `getOpenId()` 的返回值），`--roles <r1,r2>` 注入业务角色（影响 `zl.cloud.auth.getRoles()`），`--webhook` 模拟 Webhook 触发。
 - 读写权限按 provider 声明逐请求核对，规则与平台相同：集合、动作、字段不在声明里会返回 `PERMISSION_DENIED`；`request_id`、`operation_id` 写错也会报和线上一样的错误码。
 - 运行前用 `input_schema` 校验输入，运行后用 `output_schema` 校验返回值；结果里带 SDK 日志和每次数据库调用的明细。
-- 本地只模拟查询语义和权限，**不模拟**集合 schema 校验、读写规则（`policies`）和共享集合分区。真实行为以 deploy 后的 `fn invoke` 为准。
+- **返回值字段差异（注意）**：本地 `zleap-app fn run` 的 JSON 输出把函数返回值放在顶层 **`value`** 字段（格式 `{ status, value, database_calls, data_changes, data_file }`）；远端 `zleap-app fn invoke` 与前端 `zl.cloud.callFunction()` 则放在 **`result`** 字段（格式 `{ status, result, invocation_id, ... }`）。
+- 本地已支持基础集合 schema 校验与 `x-zleap-unique` 唯一约束；共享集合跨用户分区隔离等完整行为仍以 deploy 后的 `fn invoke` 为准。
 
 函数代码随应用包上传；在应用中心「我的发布」、云开发控制台「版本管理」里点「导出工程文件」，或用 `source pull` 导出时，`cloudfunctions/` 也会一起导出，接手的人可以直接 `fn run` 接着开发（见 导出源码继续开发（文档站 /guide/continue-dev））。
 
@@ -220,17 +221,20 @@ export async function main(event, context) {
 
 导入来源是 `@zleap/app-cloud-server`（和前端的 `./sdk/index.js` 不是同一个包）。它**只有**下面这些 API：
 
-| API                                                    | 说明                                                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `zl.cloud.init({ env: zl.cloud.DYNAMIC_CURRENT_ENV })` | 建议第一行调用。只接受 `env: DYNAMIC_CURRENT_ENV` 或不传；写 `'dev'` 等会抛 `ENV_MISMATCH`              |
-| `zl.cloud.getContext()`                                | 本次调用的上下文（见下表）                                                                              |
-| `zl.cloud.getLogger()`                                 | 结构化日志                                                                                              |
-| `zl.cloud.os.database.query(args)`                     | 读（只支持 `get` 单条 / `count` 计数）                                                                  |
-| `zl.cloud.os.database.mutate(args)`                    | 写（`add` / `set` / `update` / `remove`）                                                               |
-| `await zl.cloud.auth.getOpenId()`                      | 调用者在本应用里的 `openid`（与页面 `zl.auth.getIdentity()` 一致，不需要用户同意）                      |
-| `await zl.cloud.auth.getUserInfo()`                    | `{ openid, appid, scopes, profile?, phone?, email? }`：用户在页面授权框里同意过的信息，没同意的项不返回 |
+| API                                                    | 说明                                                                                                                                             |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `zl.cloud.init({ env: zl.cloud.DYNAMIC_CURRENT_ENV })` | 建议第一行调用。只接受 `env: DYNAMIC_CURRENT_ENV` 或不传；写 `'dev'` 等会抛 `ENV_MISMATCH`                                                       |
+| `zl.cloud.getContext()`                                | 本次调用的上下文（见下表）                                                                                                                       |
+| `zl.cloud.getLogger()`                                 | 结构化日志                                                                                                                                       |
+| `zl.cloud.os.database.query(args)`                     | 读：支持 `get` 单条/列表（单条支持 `throwOnNotFound: false` 未命中返回 `{ list: [], found: false }`）、`query` 列表筛选（等同 `get` 省略 `document_key`，含 `contains` 模糊匹配）、`count` 计数、`aggregate` 分组聚合（`group_by` + `metrics`：`count/sum/avg/min/max`） |
+| `zl.cloud.os.database.mutate(args)`                    | 写：`add` / `set` / `update` / `remove`（配合 schema `x-zleap-unique` 触发 `DUPLICATE_KEY` 唯一拦截）                                             |
+| `zl.cloud.os.database.batchMutate(args)`               | 跨集合原子批量变更（单批 1–20 条，最多跨 5 个集合，需 `operation_id` 与 `request_id`）                                                            |
+| `zl.cloud.os.capabilities.invoke(args)`                | 调用已在 `provider.permissions.capabilities` 声明的平台内置能力（如 `os.doc.to_sag_markdown`、`os.rag.search`、`os.rag.upsert`、`os.notify.dispatch`、`os.org.members`） |
+| `await zl.cloud.auth.getOpenId()`                      | 调用者在本应用里的 `openid`（与页面 `zl.auth.getIdentity()` 一致，不需要用户同意；无 `permissions.data` 的纯计算/鉴权函数也可调用）              |
+| `await zl.cloud.auth.getRoles()`                       | 调用者在当前应用下被授予的业务角色 ID 列表（配合 `manifest.roles` 声明式 RBAC，本地可用 `--roles` 注入）                                        |
+| `await zl.cloud.auth.getUserInfo()`                    | `{ openid, appid, scopes, profile?, phone?, email? }`：用户在页面授权框里同意过的信息，没同意的项不返回                                          |
 
-云函数里**没有** `zl.cloud.database()`、文件存储、`callFunction` 或能力调用。`zl.cloud.auth` 由函数计算节点提供（2026-11-01 之后的节点，2026-11-16 在 .6 实测可用）；节点较旧的部署上没有这个命名空间，见下文「用 openid 区分用户」的兼容写法。
+云函数里没有浏览器端的 `zl.cloud.database()` 链式查询、文件直传或嵌套 `callFunction`。前端 `zl.cloud.callFunction({ name, data })` 传入的 `data` 必须是普通 JSON 对象（不能含 `undefined`、`NaN`、`Date` 或类实例），否则前端 SDK 会直接抛出带具体字段路径的 `SCHEMA_INVALID`。
 
 ### `getContext()`
 
@@ -240,7 +244,7 @@ export async function main(event, context) {
 | `jobId`                                 | 作业编号                                                                                                                              |
 | `attemptId`                             | 本次尝试编号（重试时不同）                                                                                                            |
 | `appId` / `environmentId` / `bindingId` | 应用、环境、数据绑定 ID                                                                                                               |
-| `userId`                                | **已废弃**：平台内部用户 ID。当前服务端 SDK 没有 `auth` 命名空间，不要用它区分业务用户；用文档自带的 `_openid`，或由页面传入 `openid` |
+| `userId`                                | **已废弃**：平台内部用户 ID，不要用它区分业务用户；请使用 `await zl.cloud.auth.getOpenId()` 与文档自带的 `_openid` |
 | `traceId`                               | 链路追踪 ID                                                                                                                           |
 | `deadlineAt`                            | 截止时间（秒级时间戳）；过了之后 SDK 调用抛 `FUNCTION_DEADLINE_EXCEEDED`                                                              |
 
@@ -284,17 +288,34 @@ const drafts = await zl.cloud.os.database.query({
 });
 ```
 
-可用参数：`collection`、`operation`（`get` / `count`，不写按 `get`）、`document_key`、`filter`、`request_id`。
+```js
+// 列表条件筛选（operation 用 'get' 或 'query' 均可，省略 document_key）
+const rows = await zl.cloud.os.database.query({
+  collection: 'drafts',
+  operation: 'get',
+  filter: { op: 'neq', field: 'status', value: 'archived' },
+  order_by: [{ field: 'updated_at', direction: 'desc' }],
+  limit: 100,
+  skip: 0,
+  request_id: `${context.invocationId}:list`.slice(0, 128),
+});
 
-> **`count` 要在 provider 里声明 `query` 动作**（注意）
->
-> 数据网关把 `operation: 'count'` 按 **`query`** 动作核对：provider 的 `permissions.data[].actions` 只写了 `"count"` 会被拒
-> （「云函数数据动作未在发布声明中授权」）。要计数就写 `"actions": ["query"]`（或同时写 `"count", "query"`）。
+// 分组聚合（注意指标数组字段名是 metrics，不是 aggregations）
+const stats = await zl.cloud.os.database.query({
+  collection: 'drafts',
+  operation: 'aggregate',
+  filter: { op: 'neq', field: 'status', value: 'archived' },
+  group_by: ['status'],
+  metrics: [{ op: 'count', as: 'cnt' }],
+  request_id: `${context.invocationId}:agg`.slice(0, 128),
+});
+```
 
-> **云函数里只能 `get` 单条或 `count` 计数**（注意）
+可用参数：`collection`、`operation`（`get` / `query` / `count` / `aggregate`，不写按 `get`）、`document_key`（单条点查时传；点查可配 `throwOnNotFound: false`）、`filter`、`order_by`、`projection`、`limit`、`skip`、`group_by`、`metrics`、`request_id`。
+
+> **`query` / `count` / `aggregate` 都要在 provider 里声明 `query` 动作**（注意）
 >
-> 函数数据网关只接受 `get` 和 `count` 两种读操作，写 `operation: 'query'` 会被拒（`GATEWAY_QUERY_OPERATION_UNSUPPORTED`）。
-> 需要列出多条数据时，在前端用 SDK 查询后把 `document_key` 传给函数逐条 `get`，或改用 `logic_unit` / `builtin` provider。
+> 数据网关把 `operation: 'count'`、`operation: 'aggregate'` 和 `operation: 'query'` 按 **`query`** 动作核对，把单条/默认 `get` 按 **`get`** 动作核对：provider 的 `permissions.data[].actions` 建议按需同时声明 `["get", "query"]`。
 
 > **`request_id` 必填**（危险）
 >
