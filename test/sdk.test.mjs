@@ -49,6 +49,11 @@ test('公开 API 可用：导出名、错误类型与动态环境常量', { skip
   assert.equal(error.errCode, 'SCHEMA_INVALID');
   assert.ok(error instanceof Error);
   assert.equal(typeof cloud.zl.cloud.database, 'function');
+  for (const client of [cloud.zl, cloud.createCloudClient()]) {
+    assert.equal(typeof client.widget.update, 'function');
+    assert.equal(typeof client.quickActions.set, 'function');
+    for (const method of ['navigateTo', 'navigateBack', 'invoke']) assert.equal(typeof client.miniProgram[method], 'function');
+  }
   const host = await import(join(dist, 'host.js'));
   assert.deepEqual(Object.keys(host).sort(), ['SDKError', 'connectHostCapabilities', 'connectHostedApp', 'connectZleapOs', 'describeError']);
   const workspace = await import(join(dist, 'workspace.js'));

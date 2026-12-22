@@ -38,3 +38,30 @@ const { data } = await db.collection('todos').orderBy('created_at', 'desc').limi
 ## 版本与许可
 
 版本独立于 `@zleap-ai/app-cli`（SDK 只和 zleapOS 宿主握手，不依赖 CLI 版本）。专有许可，仅限在 zleapOS 应用中使用，见 [LICENSE](./LICENSE)。
+
+
+## 小程序宿主方法与启动参数
+
+SDK 与 host 使用同名方法：`widget.update`、`quickActions.set`、`miniProgram.navigateTo`、`miniProgram.navigateBack`、`miniProgram.invoke`。当前契约为 `hostApi 1.3.0`。
+
+- `widget.update({id,data})`：data 是 string / 有限 number 的 map；宿主确认后执行。
+- `quickActions.set({actions:[{id,title,path,icon?}]})`：宿主确认后执行；空 actions 清空。
+- `miniProgram.navigateTo({appId,path,extraData?})` 与 `invoke({appId,capability,data?})` 必须用户手势。目标应用和来源身份由宿主解析、校验。
+- `miniProgram.navigateBack({extraData?})` 可直接返回。导航及调用的结果为 `{extraData: {...}}`，省略数据使用空 map；widget / quickActions 的结果同样是 map。
+
+启动参数通过 `await zl.system.getLaunchOptions()` 读取。scene 支持 `panel`、`recent`、`link`、`push`、`assistant`、`miniProgram`、`widget`、`quickAction`。`query` 保持 string map：
+
+```js
+const launch = await zl.system.getLaunchOptions();
+const path = launch.query.path;
+const payload = launch.query.miniPayload ? JSON.parse(launch.query.miniPayload) : {};
+// payload = {appId: 来源小程序ID, extraData: {...}, capability?: 'pick'}
+```
+
+`query.path` 是目标应用内路径，包含其查询字符串；`query.miniPayload` 是 `JSON.stringify({appId,extraData,capability?})`。miniProgram 启动时 scene 为 `miniProgram`，appId 是宿主填写的来源应用 ID，不能使用请求中作为目标的 appId。navigateTo.extraData 原样映射到 payload.extraData；invoke.data 映射到 payload.extraData，并携带 capability；省略数据使用 `{}`。返回时 navigateBack.extraData 成为来源侧等待 Promise 的 `{extraData}` 结果。可选 referrerInfo 使用相同对象结构，SDK 在宿主提供时保留；query.miniPayload 是主透传字段。
+
+SDK 普通宿主调用等待 120 秒，navigateTo / invoke 等待 30 分钟。Web relay 普通 host.call 等待 125 秒，navigateTo / invoke 等待 30 分 5 秒。契约 timeoutMs 表示前端等待预算；Dart 路由与生命周期的实际预算由宿主实现决定。confirmation: host 是宿主确认要求，Web 只转发，不代替宿主确认。guest 的 AUTH_REQUIRED 原样返回应用。
+
+壳页引导使用 URL search；search 为空时读取 `<meta name="mini-boot" content="?ch=ZlMini_xxxx&amp;boot=...">`，用于 loadHtmlString + baseUrl。URL search 非空时始终优先，不以 meta 覆盖无效 URL 参数。
+
+SDK 的可读类型在 `dist/types/app.d.ts` 与 `dist/types/index.d.ts`。

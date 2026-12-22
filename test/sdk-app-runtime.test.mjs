@@ -262,3 +262,173 @@ test('包入口 zl 暴露 system / ui / nav 与 auth.getSetting', { skip: !avail
   assert.equal(typeof sdk.zl.app.checkUpdate, 'function');
   assert.equal(typeof sdk.zl.cloud.database, 'function');
 });
+
+test('mobile layout, keyboard and split file reads', {skip: !available}, async () => {
+  const env = installHost({host:{apis:['system.getWindowInfo','system.getMenuButtonRect'], hostApi:'1.1.0', windowInfo:WINDOW_INFO, menuButton:MENU_BUTTON},methods:{
+    'file.chooseFile':()=>({name:'demo',mimeType:'text/plain',size:4,handle:'h'}),
+    'file.readChunk':({offset})=>({base64: offset===0?'YWI=':'Y2Q='}),
+    'file.release':()=>({ok:true}),
+  }});
+  const sdk=await loadSdk();
+  assert.equal((await sdk.system.getCapabilities()).hostApi,'1.1.0');
+  assert.equal(sdk.system.canIUse('zl.system.getMenuButtonBoundingClientRect'),true);
+  const layout=await sdk.system.getLayoutInfo();
+  assert.equal(layout.navigationBarHeight,44);
+  assert.equal(layout.menuButton.reservedRight,94);
+  assert.equal(env.vars.get('--zl-menu-button-right-gap'),'7px');
+  const heights=[];
+  const off=sdk.system.onKeyboardHeightChange(e=>heights.push(e.height));
+  await tick();
+  env.state.port.postMessage({type:'__zleap_app_event',event:'keyboard',data:{height:310,visible:true}});
+  await tick(); off();
+  assert.deepEqual(heights,[310]);
+  const {files}=await sdk.mobile.file.chooseFile();
+  assert.equal(await files[0].blob.text(),'abcd');
+  assert.equal(env.calls.at(-1).method,'file.release');
+});
+
+test('history: direct entry, replace, tab boundary, back and cleanup', {skip:!available}, async()=>{
+  const env=installHost({host:{apis:['nav.reportRoute','nav.completeBack']},methods:{'nav.reportRoute':a=>a,'nav.completeBack':a=>a}});
+  const sdk=await loadSdk();
+  const events=new EventTarget();
+  const routes=['/entry?id=123'];
+  const h={length:99, pushState(_s,_t,url){routes.push(url)}, replaceState(_s,_t,url){routes[routes.length-1]=url},back(){routes.pop();events.dispatchEvent(new Event('popstate'))}};
+  window.history=h;
+  window.location.hash='';
+  window.addEventListener=events.addEventListener.bind(events);
+  window.removeEventListener=events.removeEventListener.bind(events);
+  const original=h.pushState;
+  const dispose=sdk.nav.bindHistory({getPath:()=>routes.at(-1),tabBarRoutes:['/','/ledger'],getTitle:p=>p});
+  await tick();assert.equal(env.calls.at(-1).args.canGoBack,false);
+  h.replaceState(null,'','/ledger');h.pushState(null,'','/entry?id=2');await tick();
+  assert.equal(env.calls.at(-1).args.canGoBack,true);
+  env.state.port.postMessage({type:'__zleap_app_event',event:'backRequest',data:{requestId:'b1',action:'back'}});
+  await tick();assert.equal(routes.at(-1),'/ledger');
+  assert.equal(env.calls.filter(x=>x.method==='nav.reportRoute').at(-1).args.isTabBarPage,true);
+  assert.deepEqual(env.calls.at(-1).args,{requestId:'b1',handled:true});
+  dispose();assert.equal(h.pushState,original);
+});
+
+test('hash-only router: entering directly, switching tabs, returning and detaching', {skip:!available}, async () => {
+  const env = installHost({host: {apis:['nav.reportRoute','nav.completeBack']}, methods: {
+    'nav.reportRoute': args => args,
+    'nav.completeBack': args => args,
+  }});
+  const sdk = await loadSdk();
+  const events = new EventTarget();
+  const change = hash => {
+    window.location.hash = hash;
+    events.dispatchEvent(new Event('hashchange'));
+  };
+  window.location.hash = '#/details?id=1';
+  window.history = {length: 77, back: () => change('#/ledger'), pushState() {}, replaceState() {}};
+  window.addEventListener = events.addEventListener.bind(events);
+  window.removeEventListener = events.removeEventListener.bind(events);
+  const stop = sdk.nav.bindHistory({tabBarRoutes:['/','/ledger'], goHome: () => change('#/')});
+  const last = () => env.calls.filter(call => call.method === 'nav.reportRoute').at(-1).args;
+  await tick();
+  assert.equal(last().canGoBack, false);
+  env.state.port.postMessage({type:'__zleap_app_event', event:'backRequest', data:{requestId:'home',action:'home',initialRoute:'/'}});
+  await tick();
+  assert.equal(last().path, '/');
+  assert.equal(last().isTabBarPage, true);
+  change('#/ledger');
+  change('#/details?id=2');
+  await tick();
+  assert.equal(last().canGoBack, true);
+  env.state.port.postMessage({type:'__zleap_app_event', event:'backRequest', data:{requestId:'prev',action:'back'}});
+  await tick();
+  assert.equal(last().path, '/ledger');
+  assert.equal(last().canGoBack, false);
+  stop();
+  const count = env.calls.length;
+  change('#/other');
+  await tick();
+  assert.equal(env.calls.length, count);
+});
+
+const newHostCalls = [
+  ['widget', 'update', { id: 'balance', data: { title: '余额', value: 42 } }],
+  ['quickActions', 'set', { actions: [{ id: 'add', title: '记账', path: '/add', icon: 'plus' }] }],
+  ['miniProgram', 'navigateTo', { appId: 'ledger', path: '/pick?a=1', extraData: { nested: { key: 'a' } } }],
+  ['miniProgram', 'navigateBack', { extraData: { selected: 42 } }],
+  ['miniProgram', 'invoke', { appId: 'ledger', capability: 'pick', data: { key: 'a' } }],
+];
+
+test('新增宿主方法同名传递 Map 参数、结果和 canIUse', { skip: !available }, async () => {
+  const methods = Object.fromEntries(newHostCalls.map(([group, method]) => [`${group}.${method}`, () => ({ extraData: { selected: 42 } })]));
+  const env = installHost({ host: { apis: Object.keys(methods), windowInfo: WINDOW_INFO }, methods });
+  const sdk = await loadSdk();
+  await sdk.system.getWindowInfo();
+  for (const [group, method, args] of newHostCalls) {
+    assert.equal(sdk.system.canIUse(`zl.${group}.${method}`), true);
+    assert.deepEqual(await sdk[group][method](args), { extraData: { selected: 42 } });
+    assert.deepEqual(env.calls.at(-1), { method: `${group}.${method}`, args });
+  }
+  assert.deepEqual(await sdk.miniProgram.navigateBack(), { extraData: { selected: 42 } });
+  assert.deepEqual(env.calls.at(-1).args, {});
+});
+
+test('新增宿主方法保持 AUTH_REQUIRED / AUTH_DENIED / CANCELLED 和旧宿主拒绝', { skip: !available }, async () => {
+  for (const errCode of ['AUTH_REQUIRED', 'AUTH_DENIED', 'CANCELLED', 'AUTH_GESTURE_REQUIRED']) {
+    installHost({ methods: Object.fromEntries(newHostCalls.map(([group, method]) => [`${group}.${method}`, () => { throw { errCode }; }])) });
+    const sdk = await loadSdk();
+    for (const [group, method, args] of newHostCalls)
+      await assert.rejects(sdk[group][method](args), (error) => error.errCode === errCode);
+  }
+  installHost();
+  const sdk = await loadSdk();
+  for (const [group, method, args] of newHostCalls)
+    await assert.rejects(sdk[group][method](args), (error) => error.errCode === 'UNSUPPORTED_OPERATION');
+});
+
+test('新方法结果必须是 Map，miniProgram 结果必须包含 extraData Map', { skip: !available }, async () => {
+  for (const result of [null, [], 'invalid', 42]) {
+    installHost({ methods: Object.fromEntries(newHostCalls.map(([group, method]) => [`${group}.${method}`, () => result])) });
+    const sdk = await loadSdk();
+    for (const [group, method, args] of newHostCalls)
+      await assert.rejects(sdk[group][method](args), (error) => error.errCode === 'PROTOCOL_MISMATCH');
+  }
+  installHost({ methods: { 'miniProgram.invoke': () => ({ extraData: [] }) } });
+  const sdk = await loadSdk();
+  await assert.rejects(sdk.miniProgram.invoke({ appId: 'a', capability: 'pick' }), (error) => error.errCode === 'PROTOCOL_MISMATCH');
+});
+
+test('启动 scene 与 query.miniPayload / path 原样保留', { skip: !available }, async () => {
+  const payload = { appId: 'source', extraData: { selected: 42, nested: { title: '中文' } }, capability: 'pick' };
+  for (const scene of ['panel', 'recent', 'link', 'push', 'assistant', 'miniProgram', 'widget', 'quickAction']) {
+    const options = { scene, query: { path: '/pick?a=1', miniPayload: JSON.stringify(payload), other: 'kept' } };
+    installHost({ methods: { 'system.getLaunchOptions': () => options } });
+    const sdk = await loadSdk();
+    const launch = await sdk.system.getLaunchOptions();
+    assert.deepEqual(launch, options);
+    assert.deepEqual(JSON.parse(launch.query.miniPayload), payload);
+  }
+});
+
+test('所有新方法等待超过 115 秒，navigateTo / invoke 可等待用户返回超过 125 秒', { skip: !available }, async () => {
+  for (const [group, method, args] of newHostCalls) {
+    let finish;
+    installHost({ host: { windowInfo: WINDOW_INFO }, methods: { [`${group}.${method}`]: () => new Promise((resolve) => { finish = resolve; }) } });
+    const sdk = await loadSdk();
+    await sdk.system.getWindowInfo();
+    const realSet = globalThis.setTimeout;
+    const realClear = globalThis.clearTimeout;
+    const timers = new Map();
+    let seq = 0;
+    globalThis.setTimeout = (fn, delay) => { const id = ++seq; timers.set(id, { fn, delay }); return id; };
+    globalThis.clearTimeout = id => timers.delete(id);
+    try {
+      let settled = false;
+      const result = sdk[group][method](args).finally(() => { settled = true; });
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+      const elapsed = method === 'navigateTo' || method === 'invoke' ? 130000 : 116000;
+      for (const { fn, delay } of timers.values()) if (delay <= elapsed) fn();
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+      assert.equal(settled, false);
+      finish({ extraData: { selected: 42 } });
+      assert.deepEqual(await result, { extraData: { selected: 42 } });
+      assert.equal(timers.size, 0);
+    } finally { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear; }
+  }
+});
