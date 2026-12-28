@@ -230,11 +230,15 @@ const MOBILE_STYLE = `
 /* 手机小程序：宿主握手后把安全区写到 documentElement（未握手时 0px，桌面端无变化）。
    底部操作区 / 列表留白直接用它，不要用 env(safe-area-inset-*)。 */
 .zl-page { padding-bottom: calc(48px + var(--zl-safe-area-inset-bottom)); }
+/* 手机上由宿主画导航栏（navigationStyle 缺省 default），桌面窗口用的自绘顶栏在窄屏隐藏。 */
+@media (max-width: 560px) {
+  .zl-titlebar { display: none; }
+}
 `;
 
 /**
  * `--mobile`：为生成的项目开启手机小程序（manifest `runtime.ui.mobile.enabled`、viewport meta、
- * 底部安全区 CSS 变量示例）。React 与 vanilla 两个模板都支持；重复调用结果一致。
+ * 底部安全区 CSS 变量示例、窄屏隐藏桌面自绘顶栏）。React 与 vanilla 两个模板都支持；重复调用结果一致。
  */
 export function applyMobile(targetDir) {
   const manifestPath = ['manifest.json', 'app/manifest.json'].map((rel) => join(targetDir, rel)).find(existsSync);
@@ -258,6 +262,22 @@ export function applyMobile(targetDir) {
     if (!css.includes('--zl-safe-area-inset-bottom')) {
       css = `${css.replace(/\s*$/, '\n')}${MOBILE_STYLE}`;
       writeFileSync(file, css);
+    }
+  }
+  const readme = join(targetDir, 'README.md');
+  if (existsSync(readme)) {
+    const text = readFileSync(readme, 'utf8');
+    if (!text.includes('## 手机小程序')) {
+      const note = [
+        '## 手机小程序',
+        '',
+        '这个应用的 manifest 已开启 `runtime.ui.mobile.enabled`：`npm run deploy` 之后在 zleap-app（手机 App，同一个账号）',
+        '「消息」页顶部下拉 →「常用的小程序 / 我的小程序」里直接打开，开发版本不用发布；面板目录缓存 60 秒，看不到就稍等再展开一次。',
+        '安全区用 CSS 变量 `--zl-safe-area-inset-*`（不要用 `env()`），宿主 API 与 manifest 字段见项目里 skill `zleap-cloud-app` 的',
+        '`references/miniprogram.md` 与 `references/mini-host-api.md`。',
+        '',
+      ].join('\n');
+      writeFileSync(readme, `${text.replace(/\s*$/, '\n')}\n${note}`);
     }
   }
 }

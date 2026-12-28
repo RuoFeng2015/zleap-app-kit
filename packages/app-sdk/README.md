@@ -42,7 +42,15 @@ const { data } = await db.collection('todos').orderBy('created_at', 'desc').limi
 
 ## 小程序宿主方法与启动参数
 
-SDK 与 host 使用同名方法：`widget.update`、`quickActions.set`、`miniProgram.navigateTo`、`miniProgram.navigateBack`、`miniProgram.invoke`。当前契约为 `hostApi 1.3.0`。
+在 zleap-app 里作为手机小程序运行时，SDK 还提供一班对齐微信 `wx.*` 的宿主接口：
+`zl.system`（窗口 / 设备 / 应用信息、胶囊、`getLaunchOptions`、`canIUse`、`getLayoutInfo`、尺寸与生命周期事件）、
+`zl.ui`（toast / loading / modal / actionSheet / 导航栏）、`zl.nav`（exit / restart 与 `managed` / `history` 路由）、
+`zl.storage`、`zl.media`、`zl.file`、`zl.device`、`zl.ai`、`zl.notification`、`zl.social`、
+`zl.widget.update`、`zl.quickActions.set`、`zl.miniProgram` 与 `zl.auth.getSetting`。
+桌面窗口没有这些能力（返回 `UNSUPPORTED_OPERATION`，`canIUse` 为 false）。完整说明见 zleapOS 云开发文档
+「手机小程序」与「手机宿主 API 参考」两页。
+
+SDK 与 host 使用同名方法：`widget.update`、`quickActions.set`、`miniProgram.navigateTo`、`miniProgram.navigateBack`、`miniProgram.invoke`。宿主契约 `hostApi` 当前为 1.4.0（`miniProgram.finish` 自 1.4.0 起；旧宿主 1.3.0 已支持上述五个方法）。
 
 - `widget.update({id,data})`：data 是 string / 有限 number 的 map；宿主确认后执行。
 - `quickActions.set({actions:[{id,title,path,icon?}]})`：宿主确认后执行；空 actions 清空。

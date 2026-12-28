@@ -25,6 +25,8 @@ const MAP = {
     'console-database.md': 'console/database.md',
     'console-members.md': 'console/members.md',
     'app-runtime.md': 'reference/app-runtime.md',
+    'miniprogram.md': 'guide/miniprogram.md',
+    'mini-host-api.md': 'reference/mini-host-api.md',
   },
   'zleap-cloud-app-release': {
     'dev-to-production.md': 'guide/dev-to-production.md',

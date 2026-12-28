@@ -331,3 +331,22 @@ test('切换到其他项目登录后，部署仍按当前 appid 查版本并自�
   assert.equal(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).version, '1.0.1');
   assert.ok(state().calls.includes('status --app-key ' + appid));
 });
+
+test('手机小程序：部署完成的下一步提示在 zleap-app 里打开', () => {
+  const { dir, deploy } = project();
+  const file = join(dir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  manifest.runtime.ui.mobile = { enabled: true };
+  writeFileSync(file, JSON.stringify(manifest, null, 2));
+  const result = deploy();
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /在 zleap-app 里打开小程序/);
+  assert.match(result.stdout, /消息/);
+});
+
+test('普通应用：不出现手机小程序的提示', () => {
+  const { deploy } = project();
+  const result = deploy();
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.doesNotMatch(result.stdout, /在 zleap-app 里打开小程序/);
+});

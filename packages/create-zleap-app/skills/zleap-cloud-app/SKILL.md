@@ -81,12 +81,54 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 
 ## 手机小程序（在 zleap-app 里运行）
 
-- 让应用出现在 zleap-app「消息」页下拉的小程序面板：manifest 写 `"runtime": { "ui": { "mobile": { "enabled": true } } }`；`npx create-zleap-app --mobile` 会自动写入，并改好 `viewport-fit=cover` 与底部安全区样式。
-- 手机与桌面共用同一个 `runtime.ui.entry`，用响应式 CSS 和 `zl.system.getWindowInfo()` 适配，不要单独做手机入口。
-- 手机端新增：`zl.system.getWindowInfo / getDeviceInfo / getAppBaseInfo / getMenuButtonBoundingClientRect / getLaunchOptions / canIUse / onWindowResize / onThemeChange / onAppShow / onAppHide`，`zl.ui.showToast / hideToast / showLoading / hideLoading / showModal / showActionSheet / setNavigationBarTitle / setNavigationBarColor`，`zl.nav.exit / restart`，`zl.auth.getSetting`（只返回已同意项）。
-- 安全区、状态栏、胶囊与窗口高度由宿主写到 CSS 变量 `--zl-safe-area-inset-*`、`--zl-status-bar-height`、`--zl-menu-button-*`、`--zl-window-height`：直接 `var()` 使用，**不要用 `env(safe-area-inset-*)`**；未握手时是 0px，桌面端无变化。
-- 启动时先 `await zl.system.getWindowInfo()` 完成握手，之后 `canIUse('ui.showModal')` 才有结果；没有的能力返回 `UNSUPPORTED_OPERATION`，`canIUse` 为 false，同一份代码在桌面端仍可运行。
+manifest 的 `runtime.ui.mobile` 声明支持手机后，同一个应用包会出现在 **zleap-app**（手机 App）「消息」页下拉的小程序面板里；
+桌面与手机**共用同一个 `runtime.ui.entry`**，不另做手机入口。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
+
+**一键生成并部署**（已有项目在 `runtime.ui` 里加 `"mobile": { "enabled": true }` 即可）：
+
+```bash
+npm create zleap-app@latest my-mini -- --mobile --name "我的小程序" --target <OS 地址> -y
+cd my-mini && npm run login && npm run deploy
+```
+
+- `--mobile` 写入 `runtime.ui.mobile.enabled: true`、`viewport-fit=cover`、`--zl-safe-area-inset-bottom` 底部留白，并在窄屏隐藏桌面用的 `.zl-titlebar`。
+- **在 zleap-app 里验收**：同一账号登录 →「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点开。开发版本不用发布，只有本人和开发者可见；
+  面板目录缓存 60 秒，刚部署完等一会重新展开。`npm run open` 是浏览器桌面版（手机版按 375 / `mobile.maxWidth` 宽显示），真机用 zleap-app。
+- 第一次打开会弹「获取云数据访问权限」面板（Cloud 数据授权），不勾选保存读写会 `SCOPE_FORBIDDEN`。
+
+**写手机界面**
+
+- 安全区 / 状态栏 / 胶囊 / 窗口高度用宿主写的 CSS 变量：`var(--zl-safe-area-inset-bottom)`、`--zl-safe-area-inset-top/right/left`、`--zl-status-bar-height`、`--zl-menu-button-*`、`--zl-window-height`……**不要用 `env(safe-area-inset-*)`**；未握手时是 0px，桌面端无变化。
+- `navigationStyle` 缺省 `default`：宿主画导航栏（标题 + 返回 / 回首页）和右上角胶囊，**不要在内容区再加返回按钮**；`custom` 时 WebView 顶到屏幕，自己画头部，用 `await zl.system.getLayoutInfo()` 的 `navigationBarBottom` / `menuButton.reservedRight` 给胶囊让位。
+- 桌面自绘顶栏 `.zl-titlebar` 在手机上（`default` 导航）不要显示：宿主已经有导航栏，且它的左内距是给桌面交通灯的 120px。窄屏隐藏：`@media (max-width: 560px) { .zl-titlebar { display: none; } }`（`--mobile` 已带）。
+- 启动先 `await zl.system.getWindowInfo()` 完成握手，之后 `zl.system.canIUse('ui.showModal')` 才有结果；桌面端没有的能力返回 `UNSUPPORTED_OPERATION`、`canIUse` 为 `false`——按能力分支，同一份代码两端都能跑。
 - `zl.ui` 的界面只画在内容区，不覆盖原生导航栏与胶囊；`showLoading` 忘记 `hideLoading` 时宿主会兜底关闭，但仍应在 `finally` 里收尾。
+
+**手机宿主 API（`zl.*`，命名对齐微信 `wx.*`）**
+
+| 模块 | 能做什么 |
+| --- | --- |
+| `zl.system` | `getWindowInfo` / `getDeviceInfo` / `getAppBaseInfo` / `getMenuButtonBoundingClientRect` / `getLaunchOptions` / `getSystemSetting` / `canIUse` / `getLayoutInfo`；事件 `onWindowResize` / `onThemeChange` / `onAppShow` / `onAppHide` / `onKeyboardHeightChange` |
+| `zl.ui` | `showToast` / `hideToast` / `showLoading` / `hideLoading` / `showModal` / `showActionSheet` / `setNavigationBarTitle` / `setNavigationBarColor` |
+| `zl.nav` | `exit` / `restart`；`managed` 路由：`navigateTo` / `redirectTo` / `reLaunch` / `switchTab` / `navigateBack` / `getCurrentPages` / `goHome` / `onPageChange`；`history` 路由：`bindHistory` / `reportRoute` / `onBackRequest` / `completeBack`；`setLeaveAlert` |
+| `zl.storage` | `get` / `set` / `remove` / `clear` / `getInfo`（按账号 + 安装隔离的本地存储，**不是 `localStorage`**） |
+| `zl.media` / `zl.file` | `chooseImage` / `takePhoto`；`chooseFile` / `exportFile` / `openDocument` |
+| `zl.device` / `zl.ai` / `zl.notification` / `zl.social` | `scanCode` / `vibrate`；`recognizeText` / `chat`；`send`；`shareToConversation` |
+| `zl.widget` / `zl.quickActions` / `zl.miniProgram` | `update`；`set`；`navigateTo` / `invoke` / `navigateBack`（跨小程序） |
+| `zl.auth` / `zl.app` | `getSetting()`（只返回已同意项）；`setClipboardData`、`getUpdateManager` / `checkUpdate`（与桌面共用） |
+
+**manifest 手机字段**（都在 `runtime.ui.mobile`，严格模式，多写一个未知字段就 `MANIFEST_UNSUPPORTED`）
+
+- `navigationStyle`（`default` / `custom`）、`navigationBar`（默认样式的 title / backgroundColor / textStyle）、`backgroundColor`、`orientation`（`portrait` / `auto`）、`maxWidth`（宽屏限宽，PC 窗口也按它，缺省 375）；
+- `routing`：`mode: "managed"` + `initialRoute` + `tabBarRoutes` + `pages`（`title` / `navigationStyle` / `backgroundColor` / `presentation: push|modal|none`）——新的多页应用首选；`single` 是旧行为；`history` 接应用自己的路由；
+- `minHostApi`（如 `1.2.0`，低于它启动失败 `HOST_TOO_OLD`）、`requiredApis`（启动预检的**宿主方法名**数组：`ui.showToast`、`system.getLaunchOptions`、`nav.switchTab`、`storage.get`……缺一个启动失败 `FEATURE_UNAVAILABLE`，写错名等于缺能力）；
+- `quickActions` / `widgets` / `actions`：入口声明（应用内绝对路径，不带查询串，不授予任何数据权限）；`actions` 的 `allowFrom` / `assistant` / `effect` / `mode` / `input` 决定跨应用和助手怎么调；
+- `pullDownRefresh` 当前不生效。
+
+**门槛与坑**：需要声明的能力（`clipboard.write`、`device.vibrate`）写进 `host_api.requires`，否则 `SCOPE_FORBIDDEN`；
+「需要手势」的方法必须在用户点击后立即调用，否则 `GESTURE_REQUIRED`（`auth.*` → `AUTH_GESTURE_REQUIRED`，`clipboard.*` → `CLIPBOARD_GESTURE_REQUIRED`）；
+App Store 渠道关闭 `native` 级（选图、选文件、扫码、振动、剪贴板、通知、分享等），以 `canIUse` 为准；超频 `RATE_LIMITED`；模态互斥 `UI_BUSY`。
+改了 `routing` / `requiredApis` 等新字段要用新版 CLI 检查（`npm i -D @zleap-ai/app-cli@latest`），旧 CLI 不认识会校验失败。
 
 ## 界面：用官方样式，做完整的状态（外观与功能同样要验收）
 
@@ -190,6 +232,8 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 - references/console-database.md — 控制台数据库页（索引、备份恢复、筛选）
 - references/console-members.md — 控制台「创建应用」拿 appid、成员与角色、上传时的成员校验
 - references/app-runtime.md — `zl.app.getUpdateManager()` 版本更新、`zl.auth.authorize()` 授权登录、openid、AppError 错误码
+- references/miniprogram.md — 手机小程序：`--mobile` 生成与部署、在 zleap-app 里打开、manifest `runtime.ui.mobile` 全字段、路由、安全区、入口声明、排查
+- references/mini-host-api.md — 手机宿主 API 全表：`zl.system` / `zl.ui` / `zl.nav` / `zl.storage` / `zl.media` / `zl.file` / `zl.device` / `zl.ai` / `zl.notification` / `zl.social` / `zl.widget` / `zl.quickActions` / `zl.miniProgram` 的方法、事件、CSS 变量与错误码
 - references/limits.md — 数值上限与平台未开放的能力
 - references/status-codes.md — 状态与错误码
 

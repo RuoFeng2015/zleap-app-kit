@@ -59,7 +59,7 @@ ${bold('create-zleap-app')} ${dim(`v${pkg.version}`)} — 创建 zleapOS 云开�
   --no-install      不安装依赖
   --no-skills       不在项目里安装 AI 编程工具 skills
   --no-git          不初始化 git 仓库
-  --mobile          开启手机小程序：manifest 写入 runtime.ui.mobile.enabled、viewport 与底部安全区样式
+  --mobile          开启手机小程序：manifest 写入 runtime.ui.mobile.enabled、viewport、底部安全区样式与窄屏隐藏桌面顶栏；部署后在 zleap-app「消息」页下拉的小程序面板里打开
   -y, --yes         全部使用默认值，不提问
   -h, --help        显示帮助
 `;
@@ -190,7 +190,7 @@ async function main() {
     const stepRows = [
       [runScriptCommand(pm, 'login', options.target ? '' : '--target https://你的-os-地址'), appid ? '# 浏览器授权' : '# 浏览器授权，同时新建应用'],
       [runScriptCommand(pm, 'deploy'), BUILD_TEMPLATES.includes(options.template) ? '# 构建→检查→上传→装到你的桌面' : '# 检查→上传→装到你的桌面（不用构建）'],
-      [runScriptCommand(pm, 'open'), '# 在浏览器直接打开应用，用你自己的身份测试（不用发布）'],
+      [runScriptCommand(pm, 'open'), options.mobile ? '# 浏览器打开桌面版（真机：zleap-app 消息页下拉 → 小程序）' : '# 在浏览器直接打开应用，用你自己的身份测试（不用发布）'],
     ];
     // 终端里中文占两格，按显示宽度补空格。
     const cols = (text) => [...text].reduce((n, ch) => n + (/[\u2e80-\uffff]/.test(ch) ? 2 : 1), 0);

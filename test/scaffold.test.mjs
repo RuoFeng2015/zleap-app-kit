@@ -206,6 +206,11 @@ test('--mobile：两个模板都写 runtime.ui.mobile、viewport-fit 与底部�
     assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" \/>/, template);
     const css = readFileSync(join(dir, template === 'vanilla' ? 'app/style.css' : 'src/index.css'), 'utf8');
     assert.match(css, /var\(--zl-safe-area-inset-bottom\)/, template);
+    // 手机上宿主画导航栏，桌面窗口用的自绘顶栏在窄屏隐藏
+    assert.match(css, /@media \(max-width: 560px\) \{\s*\.zl-titlebar \{ display: none; \}/, template);
+    const readme = readFileSync(join(dir, 'README.md'), 'utf8');
+    assert.match(readme, /## 手机小程序/, template);
+    assert.match(readme, /zleap-app/, template);
   }
 });
 

@@ -305,6 +305,41 @@ button.addEventListener('click', () =>
 );
 ```
 
+## 宿主顶层文件预览与外链打开
+
+托管应用运行在无 `allow-same-origin`、无 `allow-popups` 的沙箱 iframe 中：直接使用 `<iframe src="...pdf">` 会被浏览器原生 PDF 插件策略屏蔽，`<a target="_blank">` / `window.open()` 也会被沙箱拦截。请通过宿主桥接打开：
+
+### `zl.app.openFilePreview({ url, filename?, contentType? })`
+
+在 zleapOS 顶层桌面弹出受控文件预览窗口（脱离沙箱限制，原生支持 PDF、图片、视频、音频预览，顶栏自带「新标签打开」「下载文件」「关闭」）。
+
+- 必须在用户点击按钮时调用，否则 `GESTURE_REQUIRED`；
+- `url` 须为合法的 `http://` 或 `https://` 地址（如 API 中心二进制代理返回的 `preview_url`），否则 `SCHEMA_INVALID`；
+- 无需在 `host_api.requires` 声明额外权限。
+
+```ts
+button.addEventListener('click', () =>
+  zl.app.openFilePreview({
+    url: previewUrl,
+    filename: '候选人简历.pdf',
+    contentType: 'application/pdf',
+  }),
+);
+```
+
+### `zl.app.openExternalUrl({ url })`
+
+由宿主以 `noopener,noreferrer` 在新标签页安全打开外部 `http://` / `https://` 链接。
+
+- 必须在用户点击按钮时调用，否则 `GESTURE_REQUIRED`；
+- 拒绝 `javascript:`、`data:`、`file:` 等非 HTTP(S) 协议（`SCHEMA_INVALID`）。
+
+```ts
+button.addEventListener('click', () =>
+  zl.app.openExternalUrl({ url: 'https://example.com/report' }),
+);
+```
+
 ## 错误码
 
 `zl.app` / `zl.auth` 失败时抛出 `AppError`，用 `errCode` 分流（`message` 只用于调试）：
@@ -315,6 +350,7 @@ button.addEventListener('click', () =>
 | `AUTH_IN_PROGRESS`           | 授权框已经打开，又发起了一次 `authorize`                                         | 等上一次结果，不要并发调用                 |
 | `AUTH_GESTURE_REQUIRED`      | 需要弹授权框，但调用不是紧跟在用户点击 / 按键之后                                | 放到按钮的点击事件里调用                   |
 | `CLIPBOARD_GESTURE_REQUIRED` | `setClipboardData` 不是紧跟在用户点击 / 按键之后                                 | 放到按钮的点击事件里调用                   |
+| `GESTURE_REQUIRED`           | `openFilePreview` / `openExternalUrl` 不是紧跟在用户点击 / 按键之后              | 放到按钮的点击事件里调用                   |
 | `AUTH_SCOPE_UNDECLARED`      | 申请了 Manifest `host_api.requires` 没声明的 `user.*` 项                         | 补上声明，重新上传                         |
 | `SCHEMA_INVALID`             | `scopes` 为空或含 `profile` / `phone` / `email` 以外的值，或 `reason` 超过 60 字 | 改代码                                     |
 | `OPEN_IN_ZLEAP_OS`           | 不在 zleapOS 窗口里（例如浏览器直接打开、`npm run dev`）                         | 部署后从启动台打开                         |

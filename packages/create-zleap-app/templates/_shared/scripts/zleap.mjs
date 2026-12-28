@@ -366,6 +366,11 @@ function finish(appId, installed, diagnosis = null) {
     steps.push('开发环境 / 数据库还在开通（通常一分钟内就绪）：先等一下，npm run status 看到数据库「已就绪」后再 npm run open。已经打开的窗口不会自动刷新，就绪后点窗口右上角「⋯」里的「重新加载应用」。');
   }
   if (installed) steps.push('npm run open 在浏览器直接打开应用，用本人身份测试，不用发布（也可以从 zleapOS 启动台打开；已打开的窗口点「重新加载应用」）。');
+  const mobileManifest = readJSON(manifestFile, {});
+  if (installed && mobileManifest?.runtime?.ui?.mobile?.enabled === true) {
+    const miniName = String(mobileManifest?.name ?? '').trim() || '你的应用';
+    steps.push(`在 zleap-app 里打开小程序：打开 zleap-app（同一个账号）→「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点「${miniName}」。开发版本不用发布；面板目录缓存 60 秒，刚部署完看不到就稍等再展开一次。`);
+  }
   const background = backgroundCapabilityTitles(readJSON(manifestFile, {}));
   if (background.length > 0 && !diagnosis?.resource_preparation_required) {
     steps.push(

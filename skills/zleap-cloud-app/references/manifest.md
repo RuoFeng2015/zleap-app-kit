@@ -184,6 +184,67 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 > 可正常安装的写法：`runtime.ui` 只写 `type` 和 `entry`，`provides` 全部用 `headless`。
 > 参考仓库里的 `examples/app-cloud/copilot-studio`。
 
+### `runtime.ui.mobile` — 手机小程序
+
+可选。写了 `mobile.enabled: true` 的已安装应用，才会出现在 zleap-app 的「小程序」面板里（见 [手机小程序](miniprogram.md)）。
+手机和桌面共用 `runtime.ui.entry` 这一个入口。整个对象是严格模式，多写一个字段就会被拒收。
+
+```json
+"runtime": {
+  "ui": {
+    "type": "iframe",
+    "entry": "index.html",
+    "mobile": {
+      "enabled": true,
+      "navigationStyle": "default",
+      "navigationBar": { "title": "待办", "backgroundColor": "#ffffff", "textStyle": "black" },
+      "backgroundColor": "#ffffff",
+      "orientation": "portrait",
+      "maxWidth": 375,
+      "minHostApi": "1.0.0",
+      "requiredApis": ["system.getWindowInfo", "ui.showToast"]
+    }
+  }
+}
+```
+
+| 字段              | 必填     | 默认      | 说明                                                                                                          |
+| ----------------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `enabled`         | 是       | —         | `true` 才出现在 zleap-app 的小程序面板（`false` 等同没开启）                                                   |
+| `navigationStyle` |          | `default` | `default` 宿主画导航栏 / `custom` WebView 从屏幕顶端铺满、只保留右上角胶囊                                     |
+| `navigationBar`   |          | —         | 仅 `default`：`title`（1–20 字，缺省取应用名）、`backgroundColor`（`#rrggbb`）、`textStyle`（`black` / `white`） |
+| `backgroundColor` |          | —         | WebView 背景与加载间隙，`#rrggbb`                                                                              |
+| `orientation`     |          | `portrait` | `portrait` / `auto`（允许旋转）                                                                                |
+| `maxWidth`        |          | —         | 320–1200：宽屏（平板、PC 浏览器）限宽；PC 打开手机版应用时的窗口宽度也按它（缺省 375）                          |
+| `minHostApi`      |          | `1.0.0`   | 需要的宿主协议下限（semver）；低于它启动失败 `HOST_TOO_OLD`                                                    |
+| `requiredApis`    |          | `[]`      | 启动预检的宿主方法名（如 `ui.showToast`）；缺任一项启动失败 `FEATURE_UNAVAILABLE`                               |
+| `routing`         |          | —         | `{ mode, initialRoute, tabBarRoutes, pages }`，见下                                                            |
+| `quickActions`    |          | `[]`      | 快捷操作声明：`{ id, title, path, icon? }`，见下                                                               |
+| `widgets`         |          | `[]`      | 桌面组件声明：`{ id, title, path, fields: [{ key, label }] }`，见下                                            |
+| `actions`         |          | `[]`      | 给助手 / 其他小程序调用的动作声明，见下                                                                        |
+| `pullDownRefresh` |          | `false`   | 预留字段，当前版本不生效                                                                                       |
+
+**`routing`**：
+
+| 字段            | 说明                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `mode`          | 必填：`single` 应用自己管页面（老应用的行为，左上角回首页 = 重新进入）/ `managed` 宿主管页面栈 / `history` 用应用自己的浏览器路由 |
+| `initialRoute`  | 首页路径，默认 `/`，形如 `/path`（不能带 `?`、`#`、`\`）                                          |
+| `pages`         | 路径 → `{ title?, navigationStyle?, backgroundColor?, presentation? }`；`presentation` 是 `push` / `modal` / `none` |
+| `tabBarRoutes`  | Tab 根页路径数组；tab 页只能用 `nav.switchTab` 切，普通页不能 `switchTab`                           |
+
+**`quickActions` / `widgets` / `actions`**：都是「应用内绝对路径 + 标题」的声明，路径不能带查询串、片段或外链；`id` 不重复。
+它们不改变商店可见性，也不授予任何数据权限。
+
+- `quickActions`：`{ id, title, path, icon? }`（`icon` 是包内相对路径）。运行时用 `zl.quickActions.set` 从这份清单里选排序。
+- `widgets`：`{ id, title, path, fields: [{ key, label }] }`。运行时用 `zl.widget.update` 写字段值。
+- `actions`：`{ id, title, path, description?, keywords?, allowFrom?, assistant?, cloudCapability?, effect?, mode?, input? }`。
+  `effect` 是 `read` / `write`（缺省 `write`）；`mode` 是 `page` / `background`（后台执行要 `cloudCapability`）；
+  `input` 是 `[{ key, label, required? }]`；`assistant: true` 表示助手可以通过标题 / 关键词发现它；
+  `allowFrom` 列出允许调用的来源 appKey。规则见 [手机小程序](miniprogram.md)。
+
+方法清单、参数与返回见 [手机宿主 API 参考](mini-host-api.md)。
+
 ### `runtime.backend` — 后台
 
 `backend` 一旦出现，就**至少要有一个函数或一个 provider**（「backend runtime must contain a function or provider」）。
@@ -630,6 +691,10 @@ await db.collection('board').add({ data: { author: myId, text: '大家好' } });
 | `user.profile`          | 使用时可能申请你的头像和昵称（由你决定是否同意） | 授权登录 `zl.auth.authorize({ scopes: ['profile'] })`，见[授权登录](app-runtime.md#先在-manifest-里声明) |
 | `user.phone`            | 使用时可能申请你的手机号（由你决定是否同意）     | 同上，`scopes` 含 `'phone'`                                                                                      |
 | `user.email`            | 使用时可能申请你的邮箱（由你决定是否同意）       | 同上，`scopes` 含 `'email'`                                                                                      |
+| `device.vibrate`        | （移动端能力）                                   | 手机小程序 `zl.device.vibrate()` 的声明项，见 [手机宿主 API 参考](mini-host-api.md)                      |
+| `widget.update`         | （移动端能力）                                   | 更新系统桌面组件（`zl.widget.update`）                                                                          |
+| `quickActions.set`      | （移动端能力）                                   | 设置桌面快捷操作（`zl.quickActions.set`）                                                                       |
+| `miniProgram.navigateTo` / `miniProgram.invoke` / `miniProgram.navigateBack` | （移动端能力） | 跨小程序调用与回传（`zl.miniProgram.*`）                                                                        |
 
 写了其他值，应用会被判定为不可运行。没用到的能力不要写——每一项都会展示给用户。
 
