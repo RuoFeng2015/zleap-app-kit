@@ -244,6 +244,16 @@ test('zl.nav 与 auth.getSetting：走 app 通道，只返回已同意项', { sk
   assert.deepEqual(await sdk.getSetting(), { authSetting: { profile: true, phone: true } });
 });
 
+test('showActionSheet 取消返回 -1，更小的负数仍是协议错误', { skip: !available }, async () => {
+  let tapIndex = -1;
+  installHost({ host: {}, methods: { 'ui.showActionSheet': () => ({ tapIndex }) } });
+  const sdk = await loadSdk();
+  const open = () => sdk.ui.showActionSheet({ itemList: ['拍照'] });
+  assert.deepEqual(await open(), { tapIndex: -1 });
+  tapIndex = -2;
+  await assert.rejects(open(), (error) => error.errCode === 'PROTOCOL_MISMATCH');
+});
+
 test('showModal 结果不合法时报 PROTOCOL_MISMATCH', { skip: !available }, async () => {
   installHost({ host: {}, methods: { 'ui.showModal': () => ({ confirm: 'yes' }) } });
   const sdk = await loadSdk();
