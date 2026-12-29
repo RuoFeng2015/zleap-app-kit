@@ -230,8 +230,9 @@ export async function main(event, context) {
 | `zl.cloud.os.database.mutate(args)`                    | 写：`add` / `set` / `update` / `remove`（配合 schema `x-zleap-unique` 触发 `DUPLICATE_KEY` 唯一拦截）                                             |
 | `zl.cloud.os.database.batchMutate(args)`               | 跨集合原子批量变更（单批 1–20 条，最多跨 5 个集合，需 `operation_id` 与 `request_id`）                                                            |
 | `zl.cloud.os.capabilities.invoke(args)`                | 调用已在 `provider.permissions.capabilities` 声明的平台内置能力（如 `os.doc.to_sag_markdown`、`os.rag.search`、`os.rag.upsert`、`os.notify.dispatch`、`os.org.members`） |
-| `zl.cloud.os.ai.complete(input)`                       | 原生调用企业大模型补全（`{ prompt, system?, model?, temperature?, max_tokens? }`，需声明 `os.ai.complete` 能力）                                 |
+| `zl.cloud.os.ai.complete(input)`                       | 原生调用企业大模型补全（`{ prompt, system?, model?, temperature?, max_tokens? }`，需声明 `os.ai.complete` 能力；本地 `fn run` 自动返回类型匹配的 stub） |
 | `zl.cloud.os.rag.{search,upsert,delete}(input)`        | 原生调用企业知识库 / SAG2 检索与索引写入（需声明 `os.rag.read` / `os.rag.write` 能力）                                                           |
+| `zl.cloud.os.kb.search(input)`                         | 检索当前用户可访问的个人或企业知识库（需声明 `os.kb.search` 能力）                                                                               |
 | `zl.cloud.os.storage.{read,write,delete,list}(input)`  | 云函数读写应用隔离文件存储（保留 `mime_type` 与 `sha256`，单文件 ≤ 50 MB，需声明 `cloud.storage.read` / `cloud.storage.write`）                  |
 | `await zl.cloud.auth.getOpenId()`                      | 调用者在本应用里的 `openid`（与页面 `zl.auth.getIdentity()` 一致，不需要用户同意；无 `permissions.data` 的纯计算/鉴权函数也可调用）              |
 | `await zl.cloud.auth.getRoles()`                       | 调用者在当前应用下被授予的业务角色 ID 列表（配合 `manifest.roles` 声明式 RBAC，本地可用 `--roles` 注入）                                        |
