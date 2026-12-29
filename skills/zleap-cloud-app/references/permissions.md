@@ -47,16 +47,23 @@
 
 ### 目前开放的能力（`requires` 白名单）
 
-| 能力 ID                | 含义                                           | 备注                             |
-| ---------------------- | ---------------------------------------------- | -------------------------------- |
-| `cloud.database.read`  | 读取本应用数据库                               |                                  |
-| `cloud.database.write` | 写入本应用数据库                               |                                  |
-| `cloud.storage.read`   | 读取本应用存储文件                             |                                  |
-| `cloud.storage.write`  | 写入本应用存储文件                             |                                  |
-| `os.agent.complete`    | 调用系统 Agent                                 | 必须同时声明 `runtime.backend`   |
-| `os.work.read`         | 读取本人工作数据（待办、项目任务、文档元数据） | 配合 `builtin` 动作 `os.work.*`  |
-| `os.todos.read`        | 读取本人系统待办                               | 配合 `builtin` 动作 `os.todos.*` |
-| `os.todos.write`       | 写入本人系统待办                               | 需同时声明 `os.todos.read`       |
+| 能力 ID                 | 含义                                           | 备注                                                               |
+| ----------------------- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| `cloud.database.read`   | 读取本应用数据库                               |                                                                    |
+| `cloud.database.write`  | 写入本应用数据库                               |                                                                    |
+| `cloud.storage.read`    | 读取本应用存储文件                             | 页面直读及云函数 `zl.cloud.os.storage.{read,list}`                 |
+| `cloud.storage.write`   | 写入本应用存储文件                             | 页面直传及云函数 `zl.cloud.os.storage.{write,delete}`              |
+| `os.ai.complete`        | 云函数原生调用企业大模型补全                   | 配合 `zl.cloud.os.ai.complete`（需同时在 `provider` 声明）         |
+| `os.rag.read`           | 检索应用隔离知识库（SAG2 RAG）                 | 配合 `zl.cloud.os.rag.search`                                      |
+| `os.rag.write`          | 写入/删除应用隔离知识库索引                    | 配合 `zl.cloud.os.rag.{upsert,delete}`                             |
+| `os.kb.search`          | 检索当前用户可访问的个人或企业知识库           | 配合 `zl.cloud.os.kb.search`                                       |
+| `os.notify.send`        | 发送站内或外部通知（邮件/企微/飞书/钉钉）      | 配合 `os.notify.dispatch` / `os.notify.status`                     |
+| `os.doc.process`        | 解析表格/文档与模板渲染                        | 配合 `os.doc.{parse_table,render_template,extract,to_sag_markdown}`|
+| `os.org.directory.read` | 读取只读组织架构部门与成员通讯录               | 配合 `os.org.{departments,members}`                                |
+| `os.agent.complete`     | 调用系统 Agent                                 | 必须同时声明 `runtime.backend`                                     |
+| `os.work.read`          | 读取本人工作数据（待办、项目任务、文档元数据） | 配合 `builtin` 动作 `os.work.*`                                    |
+| `os.todos.read`         | 读取本人系统待办                               | 配合 `builtin` 动作 `os.todos.*`                                   |
+| `os.todos.write`        | 写入本人系统待办                               | 需同时声明 `os.todos.read`                                         |
 
 > **声明白名单之外的非可选能力**（危险）
 >
