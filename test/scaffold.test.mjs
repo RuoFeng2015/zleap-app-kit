@@ -84,6 +84,7 @@ test('生成项目：占位符全部替换，JSON/HTML 正确转义，skills 装
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
   assert.equal(manifest.appid, 'zl3f9a2c7e1b0d4a68');
   assert.equal(manifest.app_key, undefined, '新项目只写 appid');
+  assert.equal(manifest.runtime.ui.platform, 'pc', '默认生成的是仅 PC 应用');
   assert.equal(manifest.publisher, undefined, '不再需要 publisher');
   assert.equal(manifest.name, '带"引号"<和尖括号>');
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
@@ -202,6 +203,7 @@ test('--mobile：两个模板都写 runtime.ui.mobile、viewport-fit 与底部�
     const manifestPath = join(dir, template === 'vanilla' ? 'app/manifest.json' : 'manifest.json');
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
     assert.deepEqual(manifest.runtime.ui.mobile, { enabled: true }, template);
+    assert.equal(manifest.runtime.ui.platform, 'mobile', `${template} 的 --mobile 应声明仅移动端`);
     const html = readFileSync(join(dir, template === 'vanilla' ? 'app/index.html' : 'index.html'), 'utf8');
     assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" \/>/, template);
     const css = readFileSync(join(dir, template === 'vanilla' ? 'app/style.css' : 'src/index.css'), 'utf8');

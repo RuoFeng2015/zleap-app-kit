@@ -246,6 +246,8 @@ export function applyMobile(targetDir) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   manifest.runtime ??= {};
   manifest.runtime.ui ??= {};
+  // 目前只支持仅 PC 或仅移动端二选一：--mobile 生成的是仅移动端应用。
+  manifest.runtime.ui.platform = 'mobile';
   manifest.runtime.ui.mobile = { enabled: true };
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -269,10 +271,11 @@ export function applyMobile(targetDir) {
     const text = readFileSync(readme, 'utf8');
     if (!text.includes('## 手机小程序')) {
       const note = [
-        '## 手机小程序',
+        '## 手机小程序（仅移动端）',
         '',
-        '这个应用的 manifest 已开启 `runtime.ui.mobile.enabled`：`npm run deploy` 之后在 zleap-app（手机 App，同一个账号）',
-        '「消息」页顶部下拉 →「常用的小程序 / 我的小程序」里直接打开，开发版本不用发布；面板目录缓存 60 秒，看不到就稍等再展开一次。',
+        '这个应用的 manifest 已开启 `runtime.ui.platform: "mobile"` 与 `runtime.ui.mobile.enabled`：目前只支持仅 PC 或仅移动端二选一，',
+        '该应用只在 zleap-app（手机 App，同一个账号）「消息」页顶部下拉 →「常用的小程序 / 我的小程序」里直接打开（开发版本不用发布；',
+        '面板目录缓存 60 秒，看不到就稍等再展开一次），PC 桌面/浏览器不展示、不打开，`npm run open` 也会提示去 zleap-app。',
         '安全区用 CSS 变量 `--zl-safe-area-inset-*`（不要用 `env()`），宿主 API 与 manifest 字段见项目里 skill `zleap-cloud-app` 的',
         '`references/miniprogram.md` 与 `references/mini-host-api.md`。',
         '',

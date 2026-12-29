@@ -32,7 +32,8 @@ React 模板、vanilla 模板、原生模板走同一条路线。目的是不重
    - `os_business_search(query)`：按需求搜索当前账号有权限的 OS 接口（待办、文件、日程、项目、AI 生成文字、定时任务……），中文、英文关键词各搜一次。**先看返回的 `page_api.enabled`**：`false` 表示这个部署没开放页面 API，页面里 `api.fetch` 一律失败，改用 SDK 能力、集合或云函数，并告诉用户；
    - `os_business_get(operation)`：读契约和页面写法 `page_call`（`page_unavailable` 非空表示页面不能直接调，结果里给替代方案）。操作键是「方法 + 完整路径」，如 `POST /api/v1/agents/complete`，写错时报错里会给出可能的键；字段的取值和单位看 Schema 里的 `description`（如待办 `status` 只有 todo / done，OS 接口的时间是**秒级**时间戳，而 `Date.now()` 和云数据库是毫秒）；
    - `os_business_call(operation, input)`：用用户自己的账号试调。读接口直接调；**写 / 删接口先传 `dry_run: true`**（只校验参数、预览请求，不写数据），真正调用会改用户的真实数据，要调就先告诉用户、试完删掉；
-   - 页面里要 AI 生成内容：用 `POST /agents/complete`（要 JSON 传 `output_schema`，结果在 `data.result`；涉及日期把今天和两周日历写进提示词；Schema 会随 system 发给模型，可选值用 `enum` 限定、代码再核对；模型耗时波动大，界面写「通常 30–90 秒」并显示已等待秒数，`timeout_ms` 是整次上限（服务端最多 110 秒，超时 40049、`data.reason=timeout`），`max_retries` 0–1，失败给「重试」按钮；生成不写数据，超时提示「生成超时」即可，不要说「保存结果未知」）。没有页面参与（定时、触发器）才用后台能力 `os.agent.complete`。写法见文档「Cloud SDK 使用 → 调用 AI 生成内容」；
+   - 页面里要 AI 生成内容或扫描件/图片视觉 OCR：用 `POST /agents/complete`（指定 `agent_id` 时先调 `GET /agents` 取有效**整数** `id`，不可传字符串；多模态视觉 OCR 可传 `images` 最多 5 张 PNG/JPEG/WebP Base64 Data URI；要 JSON 传 `output_schema`，结果在 `data.result`；涉及日期把今天和两周日历写进提示词；Schema 会随 system 发给模型，可选值用 `enum` 限定、代码再核对；模型耗时波动大，界面写「通常 30–90 秒」并显示已等待秒数，`timeout_ms` 是整次上限（服务端最多 110 秒，超时 40049、`data.reason=timeout`），`max_retries` 0–1，失败给「重试」按钮；生成不写数据，超时提示「生成超时」即可，不要说「保存结果未知」）。没有页面参与（定时、触发器）才用后台能力 `os.agent.complete`。写法见文档「Cloud SDK 使用 → 调用 AI 生成内容」；
+   - **已开放的多维表格与只读通讯录**：`GET /auth/me`、`GET /departments`、`GET /departments/{dept_id}/members` 以及多维表格 `/bitable/bases`（必传 `space_id`，可从 `GET /auth/me` 取 `home_space_id`）、`tables`、`fields`（字段类型键名为 `type`，不是 `field_type`）、`records` 已对页面开放；仅管理员写接口与平台控制接口不开放；
    - `app_capabilities_search` / `app_capability_get`：平台后台能力；`app_sdk_get` / `zleap://sdk/guide`：SDK 能力与类型；`app_spec_get(section=model)`：Manifest 字段。
 2. **OS 已有的数据和功能直接用**：页面里 `zl.cloud.os.api.fetch('/路径')`（不带 `/api/v1`），按使用者权限执行，不要在应用里另存一份。
    `api.fetch` 不依赖云环境：**只调 OS 接口、没有集合 / 云函数 / 云文件的应用，不要调用 `zl.cloud.init` 和 `zl.cloud.os.ready()`**（这类应用平台不准备云环境，`ready()` 会报 `ENV_FORBIDDEN`），连接状态以第一次 `api.fetch` 成功为准。模板里的 `init`/`ready` 是给云数据库用的，删掉集合时一并删掉。集合和 OS 接口混用时两边分开降级：数据库没就绪时 OS 数据照常显示，只在用到集合的区块提示稍后重试。
@@ -71,29 +72,33 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 
 1. **一切先在 manifest 声明**：集合 `data.collections` + 结构 `data.schemas`；权限 `runtime.capabilities.requires`。没声明的拿不到。
 2. **集合结构上线即固定**：已建集合不随新版本更新 Schema；`additionalProperties` 缺省按 `false`；集合键 `^[a-z][a-z0-9_]{0,63}$`，不能用 `sys_`/`ac_`/`t_` 前缀。要改字段 → 新集合 + 迁移。动手改 schema 前先告诉用户这一点。
-3. **沙箱**：opaque origin，CSP `connect-src 'none'`、`worker-src 'none'`、脚本/样式/字体只能来自包内。所以：不能 `fetch`/XHR/WebSocket、不能用 CDN 或在线字体、不能用 `localStorage`/`sessionStorage`/`indexedDB`、不能 `alert/confirm/prompt`、不能开 Worker、不能弹新窗口，`navigator.clipboard` 也不可用（复制用 `zl.app.setClipboardData({ data })`，manifest `host_api.requires` 声明 `clipboard.write`，在用户点击时调用）。状态放内存或云数据库。
+3. **沙箱**：opaque origin（无 `allow-same-origin`、`allow-popups`；桌面端含 `allow-downloads`，手机小程序仅 `allow-scripts`），CSP `connect-src 'none'`、`worker-src 'none'`、脚本/样式/字体只能来自包内。所以：不能 `fetch`/XHR/WebSocket、不能用 CDN 或在线字体、**禁止直接访问 `localStorage`/`sessionStorage`/`indexedDB`**（连 `try/catch` 外的 `typeof localStorage` 也会抛 `SecurityError`，兜底须整体包在 `try/catch` 内）、不能 `alert/confirm/prompt`、不能开 Worker、不能弹新窗口，`navigator.clipboard` 也不可用（复制用 `zl.app.setClipboardData({ data })`，manifest `host_api.requires` 声明 `clipboard.write`，在用户点击时调用，单次上限 32,768 字；大表导出优先写 OS 文件 `POST /files/write`、多维表格或桌面端 `Blob` 下载，走剪贴板须按 `<= 30,000` 字保留表头分片）。状态放内存或云数据库。
 4. **环境由宿主决定**：用云数据库 / 云函数 / 云文件时 `zl.cloud.init({ env: zl.cloud.DYNAMIC_CURRENT_ENV })`，绝不写死 `'dev'`/`'prod'`；只用 OS 接口的应用不调 `init`/`ready()`（见上文开发顺序第 2 条）。
-5. **读取上限**：单次 `limit` ≤ 100，`skip` ≤ 1000，用分页；查询有筛选/排序但没索引时可能 `INDEX_REQUIRED`。
-6. **乐观锁**：`update`/`remove` 带 `agentos: { expectedVersion: doc._version }`；冲突 `VERSION_CONFLICT` → 重读再改。
-7. **结果未知不重试**：`COMMIT_UNKNOWN`（CLI 退出码 6）→ 先重读或查询原操作，绝不自动重复提交。
-8. **明确失败优于假成功**：在 zleapOS 里不要用 mock 数据、假登录、吞错误让界面「看起来能用」。唯一例外是**预览模式**：浏览器直接打开（`npm run preview`）没有宿主时，模板用 `preview` 模块的示例数据渲染界面并显示「预览模式」横幅；不要把示例数据用到宿主里的失败兜底上。
-9. **凭据**：登录只能由用户在浏览器确认（`npm run login`），不要索要或输入密码，不要读取/打印 `~/.config/zleap-app/` 下的会话文件。会话按「OS 地址 + appid」分别保存：同时开发多个应用时，每个项目目录各登录一次，之后切换项目不用重新登录。
+5. **容量、原件存储与内置能力红线**：单次 `limit` ≤ 100，`skip` ≤ 1000；单文档平台硬上限 **256 KiB**（业务建议 ≤ **240 KiB**）、单用户/数据绑定配额默认 **64 MiB**（`binding_byte_limit`），**严禁把 PDF/图片按 Base64 分片存入云数据库集合**（原件必须存 OS 文件空间，库只存 `file` 元数据引用）；`partition: "shared"` 共享集合严禁按文档创建者（如 `stored.operator !== openid`）锁死整张台账，请用应用内 RBAC 表鉴权 + `expectedVersion` 乐观锁；`zl.cloud.callFunction({ data })` 传参须为纯 JSON 且 **≤ 64 KiB**（不可含 `undefined`/`NaN`/`Date`/类实例，否则本地报 `SCHEMA_INVALID`），同步等待上限 25 秒；浏览器 SDK `uploadFile` 单文件上限 **4 MiB**；云函数须顶层捕获写库/配额异常返回结构化错误（勿裸抛 `USER_EXCEPTION`），`output_schema.properties.reason` 推荐用正则 `{ "type": "string", "pattern": "^[A-Z0-9_]{1,64}$" }` 而非封闭 `enum`（避免 `OUTPUT_INVALID`）；PDF 预览勿用 `<iframe src={blobUrl}>`/`<object>`/`window.open(blobUrl)`，首选 `zl.app.openFilePreview`（若自绘 `pdfjs-dist` 须关闭 Web Worker）；发邮件/企微/飞书/钉钉通知用 `os.notify.dispatch`（云函数无公网），固定 Word/Excel 模板用 `os.doc.render_template`，表格/PDF 提取用 `os.doc.parse_table`/`extract`，知识检索用 `os.rag.search`，定时触发器入口须兼容调度事件格式。
+6. **打包与 `appid` 边界**：上传应用包根目录必须是构建后的 `dist/` 产物（严禁打包含 `/src/main.tsx` 的源码根目录，平台会直接拒绝）；删除应用后原 `appid` 永久不可复用（报「该应用已删除，不能使用原应用标识重新上传」），跨节点或重建须换新 `appid`。
+7. **乐观锁**：`update`/`remove` 带 `agentos: { expectedVersion: doc._version }`；冲突 `VERSION_CONFLICT` → 重读再改。
+8. **结果未知不重试**：`COMMIT_UNKNOWN`（CLI 退出码 6）→ 先重读或查询原操作，绝不自动重复提交。
+9. **明确失败优于假成功**：在 zleapOS 里不要用 mock 数据、假登录、吞错误让界面「看起来能用」。唯一例外是**预览模式**：浏览器直接打开（`npm run preview`）没有宿主时，模板用 `preview` 模块的示例数据渲染界面并显示「预览模式」横幅；不要把示例数据用到宿主里的失败兜底上。
+10. **凭据**：登录只能由用户在浏览器确认（`npm run login`），不要索要或输入密码，不要读取/打印 `~/.config/zleap-app/` 下的会话文件。会话按「OS 地址 + appid」分别保存：同时开发多个应用时，每个项目目录各登录一次，之后切换项目不用重新登录。
 
 ## 手机小程序（在 zleap-app 里运行）
 
-manifest 的 `runtime.ui.mobile` 声明支持手机后，同一个应用包会出现在 **zleap-app**（手机 App）「消息」页下拉的小程序面板里；
-桌面与手机**共用同一个 `runtime.ui.entry`**，不另做手机入口。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
+**目前只支持「仅 PC」或「仅移动端」二选一**（不同时支持 PC + 移动端）：
+- 仅移动端：`runtime.ui.platform: "mobile"` 且 `runtime.ui.mobile.enabled: true`，只出现在 **zleap-app**（手机 App）「消息」页下拉的小程序面板里，PC 桌面/浏览器不展示、不打开；
+- 仅 PC：不写 `mobile`（或显式 `runtime.ui.platform: "pc"`），只在 zleapOS 桌面/浏览器打开，zleap-app 面板显示「仅支持电脑端」灰磁贴；
+- `platform` 与 `mobile.enabled` 冲突会被 `MANIFEST_UNSUPPORTED` 拒绝；旧 manifest 不写 `platform` 时按 `mobile.enabled` 推断。
+两端代码共用 `runtime.ui.entry`，但入口互斥。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
 
-**一键生成并部署**（已有项目在 `runtime.ui` 里加 `"mobile": { "enabled": true }` 即可）：
+**一键生成并部署**（已有项目在 `runtime.ui` 里加 `"platform": "mobile"` 和 `"mobile": { "enabled": true }` 即可）：
 
 ```bash
 npm create zleap-app@latest my-mini -- --mobile --name "我的小程序" --target <OS 地址> -y
 cd my-mini && npm run login && npm run deploy
 ```
 
-- `--mobile` 写入 `runtime.ui.mobile.enabled: true`、`viewport-fit=cover`、`--zl-safe-area-inset-bottom` 底部留白，并在窄屏隐藏桌面用的 `.zl-titlebar`。
+- `--mobile` 写入 `runtime.ui.platform: "mobile"`、`runtime.ui.mobile.enabled: true`、`viewport-fit=cover`、`--zl-safe-area-inset-bottom` 底部留白，并在窄屏隐藏桌面用的 `.zl-titlebar`。不加 `--mobile` 生成的是仅 PC 应用。
 - **在 zleap-app 里验收**：同一账号登录 →「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点开。开发版本不用发布，只有本人和开发者可见；
-  面板目录缓存 60 秒，刚部署完等一会重新展开。`npm run open` 是浏览器桌面版（手机版按 375 / `mobile.maxWidth` 宽显示），真机用 zleap-app。
+  面板目录缓存 60 秒，刚部署完等一会重新展开。仅移动端应用不能用 `npm run open` 在 PC 浏览器打开（命令会提示去 zleap-app）。
 - 第一次打开会弹「获取云数据访问权限」面板（Cloud 数据授权），不勾选保存读写会 `SCOPE_FORBIDDEN`。
 
 **写手机界面**
@@ -101,7 +106,7 @@ cd my-mini && npm run login && npm run deploy
 - 安全区 / 状态栏 / 胶囊 / 窗口高度用宿主写的 CSS 变量：`var(--zl-safe-area-inset-bottom)`、`--zl-safe-area-inset-top/right/left`、`--zl-status-bar-height`、`--zl-menu-button-*`、`--zl-window-height`……**不要用 `env(safe-area-inset-*)`**；未握手时是 0px，桌面端无变化。
 - `navigationStyle` 缺省 `default`：宿主画导航栏（标题 + 返回 / 回首页）和右上角胶囊，**不要在内容区再加返回按钮**；`custom` 时 WebView 顶到屏幕，自己画头部，用 `await zl.system.getLayoutInfo()` 的 `navigationBarBottom` / `menuButton.reservedRight` 给胶囊让位。
 - 桌面自绘顶栏 `.zl-titlebar` 在手机上（`default` 导航）不要显示：宿主已经有导航栏，且它的左内距是给桌面交通灯的 120px。窄屏隐藏：`@media (max-width: 560px) { .zl-titlebar { display: none; } }`（`--mobile` 已带）。
-- 启动先 `await zl.system.getWindowInfo()` 完成握手，之后 `zl.system.canIUse('ui.showModal')` 才有结果；桌面端没有的能力返回 `UNSUPPORTED_OPERATION`、`canIUse` 为 `false`——按能力分支，同一份代码两端都能跑。
+- 启动先 `await zl.system.getWindowInfo()` 完成握手，之后 `zl.system.canIUse('ui.showModal')` 才有结果；手机宿主 API 只在仅移动端小程序里可用（PC 端不打开仅移动端应用），不可用能力返回 `UNSUPPORTED_OPERATION`、`canIUse` 为 `false`——按能力分支，不要假设两端同时可用。
 - `zl.ui` 的界面只画在内容区，不覆盖原生导航栏与胶囊；`showLoading` 忘记 `hideLoading` 时宿主会兜底关闭，但仍应在 `finally` 里收尾。
 
 **手机宿主 API（`zl.*`，命名对齐微信 `wx.*`）**

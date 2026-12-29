@@ -2,9 +2,15 @@
 
 # 手机小程序：在 zleap-app 里运行
 
-云开发应用不用另写一套手机代码。在 `manifest.json` 的 `runtime.ui.mobile` 里声明支持手机，同一个应用包就会出现在
+云开发应用不用另写一套手机代码。在 `manifest.json` 的 `runtime.ui.mobile` 里声明手机版，同一个应用包就会出现在
 **zleap-app**（手机 App）的「小程序」面板里：在「消息」页从顶部下拉，在「常用的小程序」里点应用 = 微信同款的下拉二楼。
-桌面窗口和手机小程序**共用同一个入口** `runtime.ui.entry`，界面靠响应式 CSS 和手机宿主 API 适配。
+
+> **目前只支持「仅 PC」或「仅移动端」二选一**（2026-12-29）：
+> - 写了 `runtime.ui.mobile.enabled: true`（或 `runtime.ui.platform: "mobile"`）的应用是**仅移动端**：只在 zleap-app 小程序面板里提供，PC 桌面/浏览器不展示、不打开；
+> - 没写 `mobile`（或显式 `runtime.ui.platform: "pc"`）的应用是**仅 PC**：只在 zleapOS 桌面/浏览器里打开，zleap-app 面板里显示为「仅支持电脑端」灰磁贴；
+> - 不支持同时声明 PC + 移动端，`platform` 与 `mobile.enabled` 冲突会被 `MANIFEST_UNSUPPORTED` 拒绝。
+>
+> 两端代码共用 `runtime.ui.entry`，但平台入口互斥；移动端专用 API（扫码、相机、震动、桌面组件、通知等）在 PC 端不提供。
 
 > **和微信小程序的关系**（提示）
 >
@@ -18,7 +24,7 @@
 前提：装好 Node.js 20.19+ 并有一个 zleapOS 账号（见 环境准备与安装（文档站 /guide/install））。OS 地址下文写作 `https://os.example.com`。
 
 ```bash
-# ① 生成带手机支持的项目（manifest 会写入 runtime.ui.mobile.enabled，viewport 与底部安全区样式一并改好）
+# ① 生成仅移动端项目（manifest 会写入 runtime.ui.platform: "mobile" 与 runtime.ui.mobile.enabled，viewport 与底部安全区样式一并改好）
 npm create zleap-app@latest my-mini -- --mobile --name "我的小程序" --target https://os.example.com -y
 
 cd my-mini
@@ -30,8 +36,8 @@ npm run login
 npm run deploy
 ```
 
-`--mobile` 只做三件事，都可以手动补：`runtime.ui.mobile.enabled` 设为 `true`；`index.html` 的 viewport 改为
-`viewport-fit=cover`；在样式里加一段用 `var(--zl-safe-area-inset-bottom)` 的底部留白示例。
+`--mobile` 只做三件事，都可以手动补：`runtime.ui.platform` 设为 `"mobile"`、`runtime.ui.mobile.enabled` 设为 `true`；`index.html` 的 viewport 改为
+`viewport-fit=cover`；在样式里加一段用 `var(--zl-safe-area-inset-bottom)` 的底部留白示例。不加 `--mobile` 生成的是仅 PC 应用（`runtime.ui.platform: "pc"`）。
 
 ### 在 zleap-app 里直接打开
 
@@ -47,13 +53,12 @@ npm run deploy
 - 面板的目录最多缓存 60 秒：部署完立刻打开可能还看不到，等一会儿重新展开面板即可。
 - 第一次打开会弹出「**获取云数据访问权限**」面板（Cloud 数据授权）：勾选后保存，应用才能读写声明的集合 / 文件；
   「取消」不影响进入，之后可在胶囊菜单「**⋯**」→「**权限设置**」里调整。见 [权限与授权](permissions.md)。
-- `npm run open` 打开的是**浏览器里的桌面版**（在电脑浏览器里，手机版应用按手机宽度 375 或 `mobile.maxWidth` 打开），
-  适合快速看界面；真机验收用 zleap-app。
+- 仅移动端应用不能用 `npm run open` 在 PC 浏览器打开（命令会直接提示去 zleap-app），验收请用 zleap-app；PC 端只运行仅 PC 应用。
 - 要给全企业同事用，仍然要「发布为线上版本」，见 从开发到上线（文档站 /guide/dev-to-production）。
 
-### 已有项目：加上 `mobile` 段
+### 已有项目：改成仅移动端
 
-不加 `--mobile` 生成的项目，或之前做的应用，只要在 `manifest.json` 里加一个 `mobile`：
+不加 `--mobile` 生成的项目，或之前做的应用，只要在 `manifest.json` 里加 `platform` 与 `mobile`：
 
 ```json
 {
@@ -61,14 +66,15 @@ npm run deploy
     "ui": {
       "type": "iframe",
       "entry": "index.html",
+      "platform": "mobile",
       "mobile": { "enabled": true }
     }
   }
 }
 ```
 
-然后照常 `npm run deploy`。应用会在 zleap-app 面板里出现；没写 `mobile.enabled` 的已安装应用会出现在
-「未适配手机」区，点开提示「该应用还没有开启手机版」。
+然后照常 `npm run deploy`。应用会变成**仅移动端**，只出现在 zleap-app 面板里，PC 桌面不再展示/打开；没写 `mobile.enabled` 的已安装应用在 zleap-app 面板「未适配手机」区显示为「仅支持电脑端」灰磁贴。
+旧 manifest 不写 `platform` 时按 `mobile.enabled` 推断（`true` = 仅移动端，否则仅 PC），显式写 `platform` 时不得与 `mobile.enabled` 冲突。
 
 ## 适配手机：布局与安全区
 
@@ -280,7 +286,8 @@ else if (!window.confirm('确定删除吗？')) return; // 桌面沙箱里 windo
 
 | 现象                                                        | 原因与处理                                                                                                                                     |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| zleap-app 面板里找不到自己的应用                            | manifest 没写 `runtime.ui.mobile.enabled: true`（会进「未适配手机」区）；或目录缓存还没过期 → 等 60 秒重新展开面板；或装到了别的账号 / 部署没成功（`npm run status`） |
+| zleap-app 面板里找不到自己的应用                            | manifest 没写 `runtime.ui.mobile.enabled: true`（是仅 PC 应用，会进「未适配手机」区）；或目录缓存还没过期 → 等 60 秒重新展开面板；或装到了别的账号 / 部署没成功（`npm run status`） |
+| PC 桌面/浏览器里看不到自己的应用                            | manifest 声明了仅移动端（`platform: "mobile"` 或 `mobile.enabled: true`）；PC 端不提供，请用 zleap-app 打开 |
 | 启动即失败「该应用需要 X，当前版本不支持」                  | `requiredApis` 里写了宿主没有的方法，或没有在 `host_api.requires` 声明它需要的能力，或当前渠道关了 `native` 级。看 `canIUse` 与参考页「需要声明」 |
 | 启动即失败「请升级 App 后再试」                             | `minHostApi` 高于当前 zleap-app 的宿主协议版本（现在 1.4.0）                                                                                    |
 | 调 `zl.ui.*` / `zl.system.*` 返回 `UNSUPPORTED_OPERATION`   | 在桌面端调用（`canIUse` 为 false），或该能力在 App Store 渠道被关闭                                                                             |

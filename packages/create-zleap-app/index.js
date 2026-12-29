@@ -59,7 +59,7 @@ ${bold('create-zleap-app')} ${dim(`v${pkg.version}`)} — 创建 zleapOS 云开�
   --no-install      不安装依赖
   --no-skills       不在项目里安装 AI 编程工具 skills
   --no-git          不初始化 git 仓库
-  --mobile          开启手机小程序：manifest 写入 runtime.ui.mobile.enabled、viewport、底部安全区样式与窄屏隐藏桌面顶栏；部署后在 zleap-app「消息」页下拉的小程序面板里打开
+  --mobile          生成仅移动端小程序（目前只支持仅 PC 或仅移动端二选一）：manifest 写入 runtime.ui.platform="mobile" 与 mobile.enabled、viewport、底部安全区样式与窄屏隐藏桌面顶栏；部署后只在 zleap-app「消息」页下拉的小程序面板里打开，PC 桌面不展示
   -y, --yes         全部使用默认值，不提问
   -h, --help        显示帮助
 `;

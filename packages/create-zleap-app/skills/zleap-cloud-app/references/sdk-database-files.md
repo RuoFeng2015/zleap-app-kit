@@ -535,7 +535,7 @@ const body = await res.json(); // 与原接口响应相同：{ code, message, da
 | 身份与权限 | 按当前使用者的权限执行；页面拿不到用户登录 token                           |
 | 401 重试   | **只有 `GET` / `HEAD`** 在 401 时自动换新令牌重试一次；写操作不自动重试    |
 | 响应       | 与原接口一致，必须同时检查 HTTP 状态和响应体里的 `code`                    |
-| 可用接口   | 与 `os_business_search` 的目录一致；管理员、组织和平台控制类接口**不开放** |
+| 可用接口   | 与 `os_business_search` 的目录一致；只读组织通讯录（`GET /auth/me`、`GET /departments`、`GET /departments/{dept_id}/members`）与多维表格（`/bitable/*`）已开放；管理员写接口和平台控制类接口**不开放** |
 | 不支持     | 二进制上传、二进制下载和流式响应                                           |
 | 外部网络   | 不能请求外部地址                                                           |
 

@@ -15,6 +15,7 @@
     "ui": {
       "type": "iframe",
       "entry": "index.html",
+      "platform": "mobile",
       "mobile": {
         "enabled": true
       }

@@ -365,11 +365,14 @@ function finish(appId, installed, diagnosis = null) {
   if (installed && cloudPending) {
     steps.push('开发环境 / 数据库还在开通（通常一分钟内就绪）：先等一下，npm run status 看到数据库「已就绪」后再 npm run open。已经打开的窗口不会自动刷新，就绪后点窗口右上角「⋯」里的「重新加载应用」。');
   }
-  if (installed) steps.push('npm run open 在浏览器直接打开应用，用本人身份测试，不用发布（也可以从 zleapOS 启动台打开；已打开的窗口点「重新加载应用」）。');
   const mobileManifest = readJSON(manifestFile, {});
-  if (installed && mobileManifest?.runtime?.ui?.mobile?.enabled === true) {
+  const mobileOnly = mobileManifest?.runtime?.ui?.mobile?.enabled === true || mobileManifest?.runtime?.ui?.platform === 'mobile';
+  if (installed && !mobileOnly) {
+    steps.push('npm run open 在浏览器直接打开应用，用本人身份测试，不用发布（也可以从 zleapOS 启动台打开；已打开的窗口点「重新加载应用」）。');
+  }
+  if (installed && mobileOnly) {
     const miniName = String(mobileManifest?.name ?? '').trim() || '你的应用';
-    steps.push(`在 zleap-app 里打开小程序：打开 zleap-app（同一个账号）→「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点「${miniName}」。开发版本不用发布；面板目录缓存 60 秒，刚部署完看不到就稍等再展开一次。`);
+    steps.push(`这个应用仅支持移动端（PC 桌面/浏览器不提供）：打开 zleap-app（同一个账号）→「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点「${miniName}」。开发版本不用发布；面板目录缓存 60 秒，刚部署完看不到就稍等再展开一次。`);
   }
   const background = backgroundCapabilityTitles(readJSON(manifestFile, {}));
   if (background.length > 0 && !diagnosis?.resource_preparation_required) {
@@ -494,6 +497,12 @@ async function release() {
  * 新版 CLI 用 zleap-app open（会先核对是否已装）；旧版 CLI 没有这个命令时，按部署地址和 appid 自己拼链接。
  */
 function openApp() {
+  const manifestValue = readJSON(manifestFile, {});
+  if (manifestValue?.runtime?.ui?.mobile?.enabled === true || manifestValue?.runtime?.ui?.platform === 'mobile') {
+    const miniName = String(manifestValue?.name ?? '').trim() || '你的应用';
+    ok(`这个应用仅支持移动端，不能在 PC 浏览器打开：请在 zleap-app（同一个账号）「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点「${miniName}」。`);
+    return;
+  }
   const args = ['open'];
   if (option('target')) args.push('--target', option('target'));
   if (has('no-browser')) args.push('--no-browser');
@@ -514,7 +523,6 @@ function openApp() {
     if (needLogin(result.stderr)) throw new StepError('开发会话已过期或属于别的应用：先运行 npm run login');
     throw new StepError(result.stderr || result.stdout.trim() || 'zleap-app open 失败');
   }
-  const manifestValue = readJSON(manifestFile, {});
   const appid = manifestValue?.appid || manifestValue?.app_key;
   const target = option('target') || process.env.ZLEAP_TARGET || readJSON(configFile, {}).target;
   if (!appid || !target) throw new StepError('还不知道要打开哪个应用或哪个 OS：先运行 npm run login 和 npm run deploy');

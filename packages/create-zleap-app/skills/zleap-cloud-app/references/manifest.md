@@ -159,8 +159,16 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 | -------------- | ------------------------------------------------------------------- |
 | `type`         | `iframe` 或 `builtin`；**上传的应用包只支持 `iframe`**              |
 | `entry`        | `iframe` 时必填：包内 HTML 文件的相对路径                           |
+| `platform`     | 平台归属：`pc`（仅 PC）或 `mobile`（仅移动端）；目前只支持二选一，缺省按 `mobile.enabled` 推断（`true` → `mobile`，否则 `pc`） |
 | `registry_ref` | `builtin` 时必填，与 `entry` 互斥（平台内置应用使用，第三方不可用） |
 | `providers`    | UI provider 声明（**见下方警告**），默认空                          |
+
+**平台互斥（`platform`）**：目前小程序只支持「仅 PC」或「仅移动端」，不支持同时声明两端。
+
+- `platform: "mobile"` 必须同时声明 `runtime.ui.mobile.enabled: true`；仅移动端应用只在 zleap-app 小程序面板里提供，PC 桌面/浏览器不展示、不打开。
+- `platform: "pc"` 不能同时开启 `runtime.ui.mobile.enabled: true`；仅 PC 应用只在 zleapOS 桌面/浏览器里打开，zleap-app 面板显示为「仅支持电脑端」灰磁贴。
+- 不写 `platform` 的旧 manifest 按 `mobile.enabled` 推断（`true` = 仅移动端，否则仅 PC）；校验通过后会把推断值写回 `platform`。
+- 取值不是 `pc` / `mobile`，或 `platform` 与 `mobile.enabled` 冲突，都会被 `MANIFEST_UNSUPPORTED` 拒绝。
 
 上传的应用包对 `entry` 的要求：
 
@@ -186,8 +194,8 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 
 ### `runtime.ui.mobile` — 手机小程序
 
-可选。写了 `mobile.enabled: true` 的已安装应用，才会出现在 zleap-app 的「小程序」面板里（见 [手机小程序](miniprogram.md)）。
-手机和桌面共用 `runtime.ui.entry` 这一个入口。整个对象是严格模式，多写一个字段就会被拒收。
+可选。写了 `mobile.enabled: true` 的已安装应用才会出现在 zleap-app 的「小程序」面板里，并成为**仅移动端**应用（PC 桌面不展示、不打开；见 [手机小程序](miniprogram.md)）。
+两端代码共用 `runtime.ui.entry`，但平台入口互斥。整个对象是严格模式，多写一个字段就会被拒收。
 
 ```json
 "runtime": {
@@ -210,12 +218,12 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 
 | 字段              | 必填     | 默认      | 说明                                                                                                          |
 | ----------------- | -------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `enabled`         | 是       | —         | `true` 才出现在 zleap-app 的小程序面板（`false` 等同没开启）                                                   |
+| `enabled`         | 是       | —         | `true` 才出现在 zleap-app 的小程序面板并成为仅移动端（`false` 等同没开启，即仅 PC）                            |
 | `navigationStyle` |          | `default` | `default` 宿主画导航栏 / `custom` WebView 从屏幕顶端铺满、只保留右上角胶囊                                     |
 | `navigationBar`   |          | —         | 仅 `default`：`title`（1–20 字，缺省取应用名）、`backgroundColor`（`#rrggbb`）、`textStyle`（`black` / `white`） |
 | `backgroundColor` |          | —         | WebView 背景与加载间隙，`#rrggbb`                                                                              |
 | `orientation`     |          | `portrait` | `portrait` / `auto`（允许旋转）                                                                                |
-| `maxWidth`        |          | —         | 320–1200：宽屏（平板、PC 浏览器）限宽；PC 打开手机版应用时的窗口宽度也按它（缺省 375）                          |
+| `maxWidth`        |          | —         | 320–1200：宽屏（平板等）限宽（PC 端不打开仅移动端应用）                                                       |
 | `minHostApi`      |          | `1.0.0`   | 需要的宿主协议下限（semver）；低于它启动失败 `HOST_TOO_OLD`                                                    |
 | `requiredApis`    |          | `[]`      | 启动预检的宿主方法名（如 `ui.showToast`）；缺任一项启动失败 `FEATURE_UNAVAILABLE`                               |
 | `routing`         |          | —         | `{ mode, initialRoute, tabBarRoutes, pages }`，见下                                                            |

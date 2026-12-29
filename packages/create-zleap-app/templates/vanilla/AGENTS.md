@@ -10,7 +10,7 @@
 **界面**：用官方样式 `zleap.css` 的 `zl-` 类（与 zleapOS 桌面同色、自动跟随亮 / 暗），自己的样式只用 `var(--zl-*)` 取色；每块数据做全加载中 / 出错 / 空 / 有数据四种状态。
 **窗口顶栏**：窗口是沉浸式的——页面铺满窗口，交通灯浮在左上角 120px、宿主「⋯」菜单在右上角 44px；新页面一律在页面最前放 `<header class="zl-titlebar" data-zleap-drag>` 自绘顶栏（底色铺到窗口最上沿，交通灯落在自己的顶栏里；模板已带），顶栏放应用名 + 全局状态，页面里放页面标题。详见 skill 的 `references/ui.md`「窗口与顶栏」。
 写完界面运行 `npm run preview` 在浏览器里看效果（示例数据，亮 / 暗都看）。类清单与常用版式见 skill 的 `references/ui.md`。
-**手机小程序**：manifest 写了 `runtime.ui.mobile.enabled: true` 时，同一个入口也在 zleap-app 的小程序面板里运行（「消息」页下拉打开，开发版本不用发布）。手机安全区用 CSS 变量 `--zl-safe-area-inset-*`（不要用 `env()`），导航栏由宿主画（`navigationStyle: default`），窄屏隐藏桌面自绘顶栏 `.zl-titlebar`；手机宿主 API（`zl.system` / `zl.ui` / `zl.nav` / `zl.storage`…）见 skill 的 `references/miniprogram.md` 与 `references/mini-host-api.md`。
+**手机小程序（仅移动端）**：目前只支持仅 PC 或仅移动端二选一。manifest 写 `runtime.ui.platform: "mobile"` 与 `runtime.ui.mobile.enabled: true` 后，应用只在 zleap-app 的小程序面板里运行（「消息」页下拉打开，开发版本不用发布），PC 桌面不展示、不打开；不写 `mobile` 则是仅 PC 应用。手机安全区用 CSS 变量 `--zl-safe-area-inset-*`（不要用 `env()`），导航栏由宿主画（`navigationStyle: default`），窄屏隐藏桌面自绘顶栏 `.zl-titlebar`；手机宿主 API（`zl.system` / `zl.ui` / `zl.nav` / `zl.storage`…）见 skill 的 `references/miniprogram.md` 与 `references/mini-host-api.md`。
 
 ## 命令
 

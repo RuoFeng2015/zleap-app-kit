@@ -6,7 +6,7 @@
 （`system.getWindowInfo` 这种）标识；**manifest 的 `mobile.requiredApis` 和 `host_api.requires` 里写的是宿主方法名**。
 当前宿主契约 `hostApi` 为 **1.4.0**。
 
-- 桌面端（zleapOS 桌面窗口）没有这些手机宿主能力：调用返回 `UNSUPPORTED_OPERATION`，`zl.system.canIUse(name)` 为 `false`。
+- 本表能力只属于**仅移动端**小程序（`runtime.ui.platform: "mobile"` / `mobile.enabled: true`，在 zleap-app 里运行）。目前 PC 与移动端平台互斥，PC 端不展示、不打开仅移动端应用，也不提供这些手机宿主能力（直接调用返回 `UNSUPPORTED_OPERATION`，`zl.system.canIUse(name)` 为 `false`）。
   桌面端也能用的 `zl.auth.*`、`zl.app.*` 见 [版本更新与授权登录](app-runtime.md)；Cloud SDK（`zl.cloud`）见 Cloud SDK 使用（文档站 /guide/sdk）。
 - 怎么声明 `mobile` 段、怎么在 zleap-app 里打开，见 [手机小程序](miniprogram.md)。
 - 除非注明，方法同时支持 Promise 和 `success / fail / complete` 回调（与 SDK 其余接口一致）。

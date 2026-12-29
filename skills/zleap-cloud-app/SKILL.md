@@ -83,19 +83,22 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 
 ## 手机小程序（在 zleap-app 里运行）
 
-manifest 的 `runtime.ui.mobile` 声明支持手机后，同一个应用包会出现在 **zleap-app**（手机 App）「消息」页下拉的小程序面板里；
-桌面与手机**共用同一个 `runtime.ui.entry`**，不另做手机入口。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
+**目前只支持「仅 PC」或「仅移动端」二选一**（不同时支持 PC + 移动端）：
+- 仅移动端：`runtime.ui.platform: "mobile"` 且 `runtime.ui.mobile.enabled: true`，只出现在 **zleap-app**（手机 App）「消息」页下拉的小程序面板里，PC 桌面/浏览器不展示、不打开；
+- 仅 PC：不写 `mobile`（或显式 `runtime.ui.platform: "pc"`），只在 zleapOS 桌面/浏览器打开，zleap-app 面板显示「仅支持电脑端」灰磁贴；
+- `platform` 与 `mobile.enabled` 冲突会被 `MANIFEST_UNSUPPORTED` 拒绝；旧 manifest 不写 `platform` 时按 `mobile.enabled` 推断。
+两端代码共用 `runtime.ui.entry`，但入口互斥。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
 
-**一键生成并部署**（已有项目在 `runtime.ui` 里加 `"mobile": { "enabled": true }` 即可）：
+**一键生成并部署**（已有项目在 `runtime.ui` 里加 `"platform": "mobile"` 和 `"mobile": { "enabled": true }` 即可）：
 
 ```bash
 npm create zleap-app@latest my-mini -- --mobile --name "我的小程序" --target <OS 地址> -y
 cd my-mini && npm run login && npm run deploy
 ```
 
-- `--mobile` 写入 `runtime.ui.mobile.enabled: true`、`viewport-fit=cover`、`--zl-safe-area-inset-bottom` 底部留白，并在窄屏隐藏桌面用的 `.zl-titlebar`。
+- `--mobile` 写入 `runtime.ui.platform: "mobile"`、`runtime.ui.mobile.enabled: true`、`viewport-fit=cover`、`--zl-safe-area-inset-bottom` 底部留白，并在窄屏隐藏桌面用的 `.zl-titlebar`。不加 `--mobile` 生成的是仅 PC 应用。
 - **在 zleap-app 里验收**：同一账号登录 →「消息」页顶部下拉 →「常用的小程序 / 我的小程序」→ 点开。开发版本不用发布，只有本人和开发者可见；
-  面板目录缓存 60 秒，刚部署完等一会重新展开。`npm run open` 是浏览器桌面版（手机版按 375 / `mobile.maxWidth` 宽显示），真机用 zleap-app。
+  面板目录缓存 60 秒，刚部署完等一会重新展开。仅移动端应用不能用 `npm run open` 在 PC 浏览器打开（命令会提示去 zleap-app）。
 - 第一次打开会弹「获取云数据访问权限」面板（Cloud 数据授权），不勾选保存读写会 `SCOPE_FORBIDDEN`。
 
 **写手机界面**
@@ -103,7 +106,7 @@ cd my-mini && npm run login && npm run deploy
 - 安全区 / 状态栏 / 胶囊 / 窗口高度用宿主写的 CSS 变量：`var(--zl-safe-area-inset-bottom)`、`--zl-safe-area-inset-top/right/left`、`--zl-status-bar-height`、`--zl-menu-button-*`、`--zl-window-height`……**不要用 `env(safe-area-inset-*)`**；未握手时是 0px，桌面端无变化。
 - `navigationStyle` 缺省 `default`：宿主画导航栏（标题 + 返回 / 回首页）和右上角胶囊，**不要在内容区再加返回按钮**；`custom` 时 WebView 顶到屏幕，自己画头部，用 `await zl.system.getLayoutInfo()` 的 `navigationBarBottom` / `menuButton.reservedRight` 给胶囊让位。
 - 桌面自绘顶栏 `.zl-titlebar` 在手机上（`default` 导航）不要显示：宿主已经有导航栏，且它的左内距是给桌面交通灯的 120px。窄屏隐藏：`@media (max-width: 560px) { .zl-titlebar { display: none; } }`（`--mobile` 已带）。
-- 启动先 `await zl.system.getWindowInfo()` 完成握手，之后 `zl.system.canIUse('ui.showModal')` 才有结果；桌面端没有的能力返回 `UNSUPPORTED_OPERATION`、`canIUse` 为 `false`——按能力分支，同一份代码两端都能跑。
+- 启动先 `await zl.system.getWindowInfo()` 完成握手，之后 `zl.system.canIUse('ui.showModal')` 才有结果；手机宿主 API 只在仅移动端小程序里可用（PC 端不打开仅移动端应用），不可用能力返回 `UNSUPPORTED_OPERATION`、`canIUse` 为 `false`——按能力分支，不要假设两端同时可用。
 - `zl.ui` 的界面只画在内容区，不覆盖原生导航栏与胶囊；`showLoading` 忘记 `hideLoading` 时宿主会兜底关闭，但仍应在 `finally` 里收尾。
 
 **手机宿主 API（`zl.*`，命名对齐微信 `wx.*`）**
