@@ -7,10 +7,10 @@
 
 > **目前只支持「仅 PC」或「仅移动端」二选一**（2026-12-29）：
 > - 写了 `runtime.ui.mobile.enabled: true`（或 `runtime.ui.platform: "mobile"`）的应用是**仅移动端**：只在 zleap-app 小程序面板里提供，PC 桌面/浏览器不展示、不打开；
-> - 没写 `mobile`（或显式 `runtime.ui.platform: "pc"`）的应用是**仅 PC**：只在 zleapOS 桌面/浏览器里打开，zleap-app 面板里显示为「仅支持电脑端」灰磁贴；
+> - 没写 `mobile`（或显式 `runtime.ui.platform: "pc"`）的应用是**仅 PC**：只在 zleapOS 桌面/浏览器里打开，不出现在 zleap-app 小程序面板/移动端应用列表；
 > - 不支持同时声明 PC + 移动端，`platform` 与 `mobile.enabled` 冲突会被 `MANIFEST_UNSUPPORTED` 拒绝。
 >
-> 两端代码共用 `runtime.ui.entry`，但平台入口互斥；移动端专用 API（扫码、相机、震动、桌面组件、通知等）在 PC 端不提供。
+> 两端代码共用 `runtime.ui.entry`，但平台入口互斥：PC 端应用中心/已安装列表不展示仅移动端应用，移动端小程序面板/应用列表也不展示仅 PC 应用。移动端专用 API（扫码、相机、震动、桌面组件、通知等）在 PC 端不提供。
 
 > **和微信小程序的关系**（提示）
 >
@@ -73,7 +73,7 @@ npm run deploy
 }
 ```
 
-然后照常 `npm run deploy`。应用会变成**仅移动端**，只出现在 zleap-app 面板里，PC 桌面不再展示/打开；没写 `mobile.enabled` 的已安装应用在 zleap-app 面板「未适配手机」区显示为「仅支持电脑端」灰磁贴。
+然后照常 `npm run deploy`。应用会变成**仅移动端**，只出现在 zleap-app 面板里，PC 桌面/浏览器和 PC 应用中心不再展示/打开；仅 PC 应用也不会出现在 zleap-app 的小程序面板/应用列表里。
 旧 manifest 不写 `platform` 时按 `mobile.enabled` 推断（`true` = 仅移动端，否则仅 PC），显式写 `platform` 时不得与 `mobile.enabled` 冲突。
 
 ## 适配手机：布局与安全区
@@ -286,8 +286,8 @@ else if (!window.confirm('确定删除吗？')) return; // 桌面沙箱里 windo
 
 | 现象                                                        | 原因与处理                                                                                                                                     |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| zleap-app 面板里找不到自己的应用                            | manifest 没写 `runtime.ui.mobile.enabled: true`（是仅 PC 应用，会进「未适配手机」区）；或目录缓存还没过期 → 等 60 秒重新展开面板；或装到了别的账号 / 部署没成功（`npm run status`） |
-| PC 桌面/浏览器里看不到自己的应用                            | manifest 声明了仅移动端（`platform: "mobile"` 或 `mobile.enabled: true`）；PC 端不提供，请用 zleap-app 打开 |
+| zleap-app 面板里找不到自己的应用                            | manifest 没写 `runtime.ui.mobile.enabled: true`（是仅 PC 应用，不会出现在移动端）；或目录缓存还没过期 → 等 60 秒重新展开面板；或装到了别的账号 / 部署没成功（`npm run status`） |
+| PC 应用中心/桌面看不到自己的应用                            | manifest 声明了仅移动端（`platform: "mobile"` 或 `mobile.enabled: true`）；PC 应用中心与桌面不展示，请用 zleap-app 打开 |
 | 启动即失败「该应用需要 X，当前版本不支持」                  | `requiredApis` 里写了宿主没有的方法，或没有在 `host_api.requires` 声明它需要的能力，或当前渠道关了 `native` 级。看 `canIUse` 与参考页「需要声明」 |
 | 启动即失败「请升级 App 后再试」                             | `minHostApi` 高于当前 zleap-app 的宿主协议版本（现在 1.4.0）                                                                                    |
 | 调 `zl.ui.*` / `zl.system.*` 返回 `UNSUPPORTED_OPERATION`   | 在桌面端调用（`canIUse` 为 false），或该能力在 App Store 渠道被关闭                                                                             |
