@@ -22,6 +22,7 @@ npm run open      # 在浏览器打开 zleapOS 并直接拉起应用，用你自
 | `npm run preview` | 预览模式：浏览器里用 `src/cloud/preview.ts` 的示例数据看界面（默认端口 5180，占用时自动换） |
 | `npm run typecheck` | 类型检查 |
 | `npm run check` | 构建并做平台静态检查 |
+| `npm run sdk` | 把 Cloud SDK 从 node_modules 同步到应用目录（vanilla 模板；React 模板无需构建产物外拷贝） |
 | `npm run deploy` | 上传新版本并把本人安装切换过去（内容变化时自动递增补丁号） |
 | `npm run open` | 在浏览器直接打开应用，用本人身份测试（不用发布）；已打开的窗口点「重新加载应用」看新版本 |
 | `npm run status` | 安装、权限、可用版本 |

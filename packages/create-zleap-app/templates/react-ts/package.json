@@ -19,6 +19,7 @@
     "login": "node scripts/zleap.mjs login",
     "deploy": "node scripts/zleap.mjs deploy",
     "open": "node scripts/zleap.mjs open",
+    "sdk": "node scripts/zleap.mjs sdk",
     "status": "node scripts/zleap.mjs status",
     "logs": "node scripts/zleap.mjs logs",
     "fn": "zleap-app fn",

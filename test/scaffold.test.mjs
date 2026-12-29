@@ -301,3 +301,17 @@ test('模板不依赖 HTML form 提交：移动端 iframe sandbox 只有 allow-s
     assert.doesNotMatch(source, /<form\b/, `${template} 模板不应依赖 <form> 提交`);
   }
 });
+
+test('模板 package.json 包含全部常用脚本（含 sdk），帮助文档一致', () => {
+  const required = ['login', 'deploy', 'status', 'logs', 'versions', 'release', 'preview', 'open', 'sdk'];
+  for (const template of ['react-ts', 'vanilla']) {
+    const base = join(root, 'packages/create-zleap-app/templates', template);
+    const pkg = JSON.parse(readFileSync(join(base, 'package.json'), 'utf8'));
+    for (const name of required) {
+      assert.ok(pkg.scripts?.[name], `${template} 模板缺少 npm run ${name}`);
+    }
+    assert.equal(pkg.scripts.sdk, 'node scripts/zleap.mjs sdk', template);
+    const readme = readFileSync(join(base, 'README.md'), 'utf8');
+    assert.match(readme, /npm run sdk/, `${template} README 应说明 npm run sdk`);
+  }
+});
