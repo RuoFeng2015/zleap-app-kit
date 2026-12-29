@@ -332,7 +332,7 @@ test('切换到其他项目登录后，部署仍按当前 appid 查版本并自�
   assert.ok(state().calls.includes('status --app-key ' + appid));
 });
 
-test('手机小程序：部署完成的下一步提示在 zleap-app 里打开', () => {
+test('手机小程序：部署完成的下一步提示去 zleap-app 打开', () => {
   const { dir, deploy } = project();
   const file = join(dir, 'manifest.json');
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
@@ -340,13 +340,28 @@ test('手机小程序：部署完成的下一步提示在 zleap-app 里打开', 
   writeFileSync(file, JSON.stringify(manifest, null, 2));
   const result = deploy();
   assert.equal(result.status, 0, result.stderr + result.stdout);
-  assert.match(result.stdout, /在 zleap-app 里打开小程序/);
+  assert.match(result.stdout, /仅支持移动端/);
+  assert.match(result.stdout, /打开 zleap-app/);
   assert.match(result.stdout, /消息/);
+});
+
+test('仅移动端平台声明：部署完成的下一步同样只提示去 zleap-app 打开', () => {
+  const { dir, deploy } = project();
+  const file = join(dir, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(file, 'utf8'));
+  manifest.runtime.ui.platform = 'mobile';
+  delete manifest.runtime.ui.mobile;
+  writeFileSync(file, JSON.stringify(manifest, null, 2));
+  const result = deploy();
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /仅支持移动端/);
+  assert.match(result.stdout, /打开 zleap-app/);
+  assert.doesNotMatch(result.stdout, /npm run open 在浏览器直接打开应用/);
 });
 
 test('普通应用：不出现手机小程序的提示', () => {
   const { deploy } = project();
   const result = deploy();
   assert.equal(result.status, 0, result.stderr + result.stdout);
-  assert.doesNotMatch(result.stdout, /在 zleap-app 里打开小程序/);
+  assert.doesNotMatch(result.stdout, /仅支持移动端|打开 zleap-app/);
 });
