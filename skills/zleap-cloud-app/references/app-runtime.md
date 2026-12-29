@@ -22,7 +22,7 @@
 import { zl, AppError } from '@zleap-ai/app-sdk';
 ```
 
-原生模板（`zleap-app init hosted-package`）用随包的 `./sdk/index.js`，API 相同。
+脚手架原生模板（`npm create zleap-app@latest -- --template vanilla`）或无 Node 环境的 `zleap-app init hosted-package` 使用随包的 `./sdk/index.js`，API 相同。
 
 应用 iframe 通过宿主通道调用这些能力：宿主用**当前用户的会话**调用平台接口，再把结果交给应用。
 应用**永远拿不到**用户令牌或平台用户 ID。
@@ -266,7 +266,8 @@ if (!scopes.includes('profile')) {
 云函数服务端 SDK（`@zleap/app-cloud-server`）提供 `zl.cloud.auth`：
 
 - `await zl.cloud.auth.getOpenId()`：调用者在本应用里的 `openid`，与页面 `getIdentity()` 一致，不需要用户同意；
-- `await zl.cloud.auth.getUserInfo()`：`{ openid, appid, scopes, profile?, phone?, email? }`，只带用户在页面授权框里同意过的项，以 `scopes` 判断拿到了什么。
+- `await zl.cloud.auth.getRoles()`：调用者在当前应用下被授予的业务角色 ID 列表（配合 `manifest.roles`）；
+- `await zl.cloud.auth.getUserInfo()`：`{ openid, appid, scopes, roles?, profile?: { nickname, avatar_url }, phone?, email? }`，只带用户在页面授权框里同意过的项，以 `scopes` 判断拿到了什么。**注意命名差异**：前端 `zl.auth.authorize()` / `getIdentity()` 返回 **`profile.avatarUrl`（camelCase）**，而云函数 `getUserInfo()` 返回 **`profile.avatar_url`（snake_case）**。
 
 这两个值由平台按调用身份给出，函数可以信任。`zl.cloud.auth` 由函数计算节点提供（2026-11-01 之后的节点，2026-11-16 在 .6 实测可用）；节点较旧的部署上没有这个命名空间，调用前用 `zl.cloud.auth?.getOpenId` 判断，没有时用下面的替代方式：
 

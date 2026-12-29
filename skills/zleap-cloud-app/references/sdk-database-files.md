@@ -14,7 +14,13 @@
 SDK 是纯 ESM、零依赖的静态文件。原生模板把它放在包内 `sdk/` 随应用包分发；React 项目从 npm 安装后由构建工具打进包——两种方式都**不从 CDN 加载**。
 应用 iframe 默认把 `connect-src` 限制为 `'none'`；部署开启页面 API（`APP_PAGE_API_ENABLED`，默认关闭）后，CSP 会放开到 `<host>/api/v1/app-api/`，可以用本页的 `zl.cloud.os.api.fetch` 调 OS 普通业务接口。**外部地址仍然不可访问**。
 
-用 `zleap-app`（文档站 /guide/quickstart） 生成项目时，模板已经带好 `sdk/` 目录：
+推荐用脚手架创建项目（自动配置 `@zleap-ai/app-sdk` / `sdk/` 与一键部署脚本）：
+
+```sh
+npm create zleap-app@latest my-todo -- --template react   # 或 --template vanilla（零构建）
+```
+
+无 Node.js 环境时，也可用 CLI 直接生成零构建纯静态模板（内置 `sdk/` 目录）：
 
 ```sh
 zleap-app init hosted-package ./my-todo --app-key zl3f9a2c7e1b0d4a68   # --app-key 填控制台生成的 appid

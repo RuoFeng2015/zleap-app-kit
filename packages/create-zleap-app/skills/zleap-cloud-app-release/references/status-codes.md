@@ -362,12 +362,31 @@
 | `GATEWAY_COLLECTION_INVALID`                                                                                       | 集合名非法或使用了保留前缀（`sys_`、`ac_`、`t_`）               |
 | `GATEWAY_DOCUMENT_KEY_INVALID`、`GATEWAY_MUTATION_DATA_INVALID`、`GATEWAY_PAYLOAD_INVALID`、`GATEWAY_BODY_INVALID` | 参数类型不对                                                    |
 | `GATEWAY_IDENTITY_FORBIDDEN`                                                                                       | 参数里带了身份字段（身份由平台注入）                            |
-| `GATEWAY_BODY_TOO_LARGE`、`GATEWAY_RESPONSE_TOO_LARGE`                                                             | 请求或返回超过 256 KiB                                          |
+| `GATEWAY_BODY_TOO_LARGE`、`GATEWAY_RESPONSE_TOO_LARGE`                                                             | 数据库读写超过 256 KiB，或平台内置能力调用（如 `os.storage.read/write`）超过 8 MiB |
 | `FUNCTION_DEADLINE_EXCEEDED`                                                                                       | 已过本次调用的截止时间                                          |
 | `GATEWAY_DISPATCH_FAILED`                                                                                          | 数据服务暂时不可用，请稍后重试                                  |
-| `RUNTIME_GATEWAY_BINDING_UNAVAILABLE`                                                                              | 本次调用未声明数据权限（无数据绑定），仅允许 `auth.userinfo`，禁止访问数据面 |
+| `RUNTIME_GATEWAY_BINDING_UNAVAILABLE`                                                                              | 本次调用未声明数据权限（无数据绑定），仅允许 `auth.userinfo` 与 `capabilities.invoke`，禁止访问数据面 |
 | `RUNTIME_GATEWAY_UNAVAILABLE`                                                                                      | 运行时网关未建立或节点未开启 gateway 网络策略                   |
 | `DUPLICATE_KEY`                                                                                                    | 写入违反集合 schema 中 `x-zleap-unique: true` 唯一约束          |
+| `BATCH_COLLECTIONS_EXCEEDED`、`BATCH_LIMIT_EXCEEDED`                                                               | `batchMutate` 单批超过 20 条操作或跨超过 5 个集合               |
+| `CAPABILITY_FORBIDDEN`                                                                                             | 云函数调用的平台内置能力未在 `provider.permissions.capabilities` 声明 |
+
+**平台内置能力原因码**（云函数通过 `zl.cloud.os.ai` / `os.storage` / `os.rag` / `os.kb` / `os.capabilities.invoke` 调用失败时，通过 `error.code` 返回）：
+
+| error.code | 含义 | 处理 |
+| --- | --- | --- |
+| `AI_PROMPT_REQUIRED` | `os.ai.complete` 的 `prompt` 为空 | 传入非空字符串 `prompt` |
+| `AI_PROMPT_TOO_LARGE` | `prompt` 超过 64 KiB 或 `system` 超过 16 KiB | 精简或分片输入上下文 |
+| `AI_BACKEND_NOT_CONFIGURED` | 目标部署尚未接入企业大模型网关 | 联系部署管理员配置平台默认模型 |
+| `STORAGE_PATH_INVALID` | `os.storage.*` 路径为空、超 256 字符或包含 `..` / `/` 前缀 / 控制字符 | 改用安全的相对路径（如 `reports/2026/a.pdf`） |
+| `STORAGE_FILE_TOO_LARGE` | `os.storage.write` 单文件超过 50 MiB（网关同步调用上限 8 MiB） | 大文件改走前端 `zl.cloud.uploadFile` 分片上传 |
+| `STORAGE_NOT_FOUND` | `os.storage.read` 目标路径不存在 | 先用 `os.storage.list` 确认或捕获后按空处理 |
+| `RAG_UPSERT_INVALID` | `os.rag.upsert` 缺少 `namespace` / `doc_key` / `partition_tag` / `source_version` | 补齐必填字段 |
+| `RAG_DOC_TOO_LARGE` | `os.rag.upsert` 单次写入超过 5 MiB | 拆分为多条文档写入 |
+| `KB_RATE_LIMITED` | `os.kb.search` 触发限流（每应用每用户每分钟最多 30 次） | 合并查询或缓存结果后稍后重试 |
+| `DELIVERY_NOT_FOUND` | `os.notify.status` 查不到指定 `delivery_id` | 核对投递编号 |
+| `INVALID_BASE64` | `content_base64` / `template_base64` 非法 Base64 编码 | 检查编码输入（不要带 `data:...;base64,` 前缀） |
+| `CAPABILITY_EXECUTION_FAILED` | 其他未细分内置能力执行失败 | 查看 `error.message` 与 `runtime-logs` |
 
 `zleap-app invoke` 调用的能力没在该环境启用时返回 40900 `CAPABILITY_NOT_ACTIVE`「该后台能力未在此环境启用」，
 `data.next` 说明需要用户在应用窗口的「权限」里启用后台能力（开发工具不代为启用）。

@@ -35,7 +35,7 @@
 ```bash
 zleap-app fn new summarize --collection notes --effect write --os-caps os.ai.complete --title 汇总笔记
 zleap-app fn list                                          # 列出函数，检查三处声明是否对得上
-zleap-app fn run summarize --event '{"message":"hi"}' --user alice --roles editor
+zleap-app fn run summarize --event '{"message":"hi"}' --user alice --roles editor [--ai-mock-file mock.json]
 # npm run deploy 之后：
 zleap-app fn invoke summarize --event '{"message":"hi"}'   # 按函数名调用开发环境
 zleap-app fn logs [调用编号]                                # 开发环境的云函数日志
@@ -53,7 +53,7 @@ zleap-app fn logs [调用编号]                                # 开发环境�
 
 **`fn run <名称>`** 用本机 Node（至少 22.15，建议与平台一致用 24）运行，加载方式和平台沙箱相同：
 
-- 数据库调用落到本地文件 `.zleap/fn-data.json`，不连 OS。这个文件可以手工编辑当作种子数据；`--reset-data` 清空，`--user` 换本地调用用户（影响 `getOpenId()` 的返回值），`--roles <r1,r2>` 注入业务角色（影响 `zl.cloud.auth.getRoles()`），`--webhook` 模拟 Webhook 触发。
+- 数据库调用落到本地文件 `.zleap/fn-data.json`，不连 OS。这个文件可以手工编辑当作种子数据；`--reset-data` 清空（含 `.rag.json` 与 `.storage.json`），`--user` 换本地调用用户（影响 `getOpenId()` 的返回值），`--roles <r1,r2>` 注入业务角色（影响 `zl.cloud.auth.getRoles()`），`--webhook` 模拟 Webhook 触发，`--ai-mock-file <路径>` 可为 `os.ai.complete` 注入自定义纯文本、结构化 JSON 对象或按次消费的 JSON 数组桩响应（便于本地测试依赖 JSON 输出的大模型云函数）。
 - 读写权限按 provider 声明逐请求核对，规则与平台相同：集合、动作、字段不在声明里会返回 `PERMISSION_DENIED`；`request_id`、`operation_id` 写错也会报和线上一样的错误码。
 - 运行前用 `input_schema` 校验输入，运行后用 `output_schema` 校验返回值；结果里带 SDK 日志和每次数据库调用的明细。
 - **返回值字段差异（注意）**：本地 `zleap-app fn run` 的 JSON 输出把函数返回值放在顶层 **`value`** 字段（格式 `{ status, value, database_calls, data_changes, data_file }`）；远端 `zleap-app fn invoke` 与前端 `zl.cloud.callFunction()` 则放在 **`result`** 字段（格式 `{ status, result, invocation_id, ... }`）。
@@ -236,7 +236,7 @@ export async function main(event, context) {
 | `zl.cloud.os.storage.{read,write,delete,list}(input)`  | 云函数读写应用隔离文件存储（保留 `mime_type` 与 `sha256`，单文件 ≤ 50 MB，需声明 `cloud.storage.read` / `cloud.storage.write`）                  |
 | `await zl.cloud.auth.getOpenId()`                      | 调用者在本应用里的 `openid`（与页面 `zl.auth.getIdentity()` 一致，不需要用户同意；无 `permissions.data` 的纯计算/鉴权函数也可调用）              |
 | `await zl.cloud.auth.getRoles()`                       | 调用者在当前应用下被授予的业务角色 ID 列表（配合 `manifest.roles` 声明式 RBAC，本地可用 `--roles` 注入）                                        |
-| `await zl.cloud.auth.getUserInfo()`                    | `{ openid, appid, scopes, profile?, phone?, email? }`：用户在页面授权框里同意过的信息，没同意的项不返回                                          |
+| `await zl.cloud.auth.getUserInfo()`                    | `{ openid, appid, scopes, roles?, profile?: { nickname, avatar_url }, phone?, email? }`：用户在页面授权框里同意过的信息，没同意的项不返回（**注意头像字段为 snake_case `avatar_url`，与前端 `zl.auth.authorize()` 的 `avatarUrl` 不同**） |
 
 云函数里没有浏览器端的 `zl.cloud.database()` 链式查询、文件直传或嵌套 `callFunction`。前端 `zl.cloud.callFunction({ name, data })` 传入的 `data` 必须是普通 JSON 对象（不能含 `undefined`、`NaN`、`Date` 或类实例），否则前端 SDK 会直接抛出带具体字段路径的 `SCHEMA_INVALID`。
 
@@ -932,6 +932,13 @@ const job = await zl.cloud.os.capabilities.invoke({
 
 | 动作                                                      | 用途                                                                                | 需要的能力                                             |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `os.ai.complete`                                          | 平台托管企业大模型补全（推荐云函数内直接用 `zl.cloud.os.ai.complete`）              | `os.ai.complete`                                       |
+| `os.rag.upsert` / `delete` / `search`                     | 应用命名空间隔离的 RAG 知识库写入与分区检索                                         | `os.rag.write` / `os.rag.read`                         |
+| `os.kb.search`                                            | 受控检索当前用户有权限访问的个人或企业知识库（SAG2）                                | `os.kb.search`                                         |
+| `os.storage.read` / `write` / `delete` / `list`           | 读写应用隔离文件存储（保留 `mime_type` 与真实 `sha256`）                            | `cloud.storage.read` / `cloud.storage.write`           |
+| `os.notify.dispatch` / `status`                           | 多渠道幂等通知投递（站内信/邮件/企微/飞书/钉钉）与状态回执查询                      | `os.notify.send`                                       |
+| `os.doc.parse_table` / `render_template` / `extract` / `to_sag_markdown` | 表格解析、Word/Excel 模板渲染、文档文字层提取与 RAG 语义 Markdown 转换 | `os.doc.process`                                       |
+| `os.org.departments` / `os.org.members`                   | 读取企业只读组织架构与通讯录成员                                                    | `os.org.directory.read`                                |
 | `clouddb.document.get` / `clouddb.document.update`        | 读 / 改本应用一条文档（按 provider `permissions.data` 收窄）                        | `cloud.database.read` / `cloud.database.write`         |
 | `os.work.query` / `os.work.summarize`                     | 读取本人工作数据（待办、参与的项目任务/计划、文档元数据）；`summarize` 还会调用模型 | `os.work.read`（`summarize` 另需 `os.agent.complete`） |
 | `os.todos.query` / `get` / `create` / `update` / `delete` | 管理本人的系统个人待办                                                              | `os.todos.read`；写还需 `os.todos.write`               |

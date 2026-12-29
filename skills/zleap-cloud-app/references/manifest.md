@@ -55,7 +55,7 @@
 ```
 
 ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文件**，见 [打包规则](#打包规则)。
-`zleap-app init hosted-package` 生成的模板就是这个结构，可以直接从模板开始改。
+`npm create zleap-app@latest`（React 构建后的 `dist/` 或 Vanilla 模板的 `app/`）以及无 Node 环境的 `zleap-app init hosted-package` 生成的模板就是这个结构，可以直接从模板开始改。
 
 > **没写的字段用默认值**（提示）
 >
