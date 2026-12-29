@@ -165,8 +165,8 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 
 **平台互斥（`platform`）**：目前小程序只支持「仅 PC」或「仅移动端」，不支持同时声明两端。
 
-- `platform: "mobile"` 必须同时声明 `runtime.ui.mobile.enabled: true`；仅移动端应用只在 zleap-app 小程序面板里提供，PC 桌面/浏览器不展示、不打开。
-- `platform: "pc"` 不能同时开启 `runtime.ui.mobile.enabled: true`；仅 PC 应用只在 zleapOS 桌面/浏览器里打开，zleap-app 面板显示为「仅支持电脑端」灰磁贴。
+- `platform: "mobile"` 必须同时声明 `runtime.ui.mobile.enabled: true`；仅移动端应用只在 zleap-app 小程序面板里提供，PC 应用中心、桌面/浏览器和已安装列表不展示、不打开。
+- `platform: "pc"` 不能同时开启 `runtime.ui.mobile.enabled: true`；仅 PC 应用只在 zleapOS 桌面/浏览器里打开，zleap-app 小程序面板/移动端应用列表不展示。
 - 不写 `platform` 的旧 manifest 按 `mobile.enabled` 推断（`true` = 仅移动端，否则仅 PC）；校验通过后会把推断值写回 `platform`。
 - 取值不是 `pc` / `mobile`，或 `platform` 与 `mobile.enabled` 冲突，都会被 `MANIFEST_UNSUPPORTED` 拒绝。
 

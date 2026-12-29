@@ -85,9 +85,9 @@ manifest 里写 `"appid": "<appid>"`，不要写 `app_key` 和 `publisher`。CLI
 
 **目前只支持「仅 PC」或「仅移动端」二选一**（不同时支持 PC + 移动端）：
 - 仅移动端：`runtime.ui.platform: "mobile"` 且 `runtime.ui.mobile.enabled: true`，只出现在 **zleap-app**（手机 App）「消息」页下拉的小程序面板里，PC 桌面/浏览器不展示、不打开；
-- 仅 PC：不写 `mobile`（或显式 `runtime.ui.platform: "pc"`），只在 zleapOS 桌面/浏览器打开，zleap-app 面板显示「仅支持电脑端」灰磁贴；
+- 仅 PC：不写 `mobile`（或显式 `runtime.ui.platform: "pc"`），只在 zleapOS 桌面/浏览器打开，不出现在 zleap-app 小程序面板/移动端应用列表；
 - `platform` 与 `mobile.enabled` 冲突会被 `MANIFEST_UNSUPPORTED` 拒绝；旧 manifest 不写 `platform` 时按 `mobile.enabled` 推断。
-两端代码共用 `runtime.ui.entry`，但入口互斥。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
+两端代码共用 `runtime.ui.entry`，但入口互斥：PC 应用中心/已安装列表不展示仅移动端应用，移动端小程序面板/应用列表也不展示仅 PC 应用。完整指南 `references/miniprogram.md`，宿主 API 全表 `references/mini-host-api.md`。
 
 **一键生成并部署**（已有项目在 `runtime.ui` 里加 `"platform": "mobile"` 和 `"mobile": { "enabled": true }` 即可）：
 
