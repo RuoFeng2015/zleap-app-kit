@@ -205,7 +205,7 @@ export async function main(event, context) {
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Node 版本             | **以实际部署镜像为准。** `node-lts/1` 画像在 `profile.json` 里登记为 Node 24.21.0（linux / arm64，非 root），但仓库中的沙箱镜像 Dockerfile 目前基于 `node:22-bookworm-slim`，两者尚未对齐。请勿依赖 Node 22 之后才有的特性，也不要写死补丁版本 |
 | 网络                  | **无**（`network_policy: none`）——函数里不能 `fetch` 外部地址                                                                                                                                                                                  |
-| `timeout_seconds`     | 1–300，默认 30；`node-lts/1` 实际上限 30，写更大按 30 执行                                                                                                                                                                                     |
+| `timeout_seconds`     | 1–300，默认 **30**；`node-lts/1` 实际上限 **90**（涉及 `os.ai.complete` 长推理可显式设 60–90；写更大按 90 执行）                                                                                                                                      |
 | `memory_mb`           | 64–4096，默认 512；`node-lts/1` 实际上限 512，写更大按 512 执行                                                                                                                                                                                |
 | CPU / 进程数 / 临时盘 | 1000 millicore / 64 / 64 MB（固定，不可配置）                                                                                                                                                                                                  |
 | 返回值大小            | ≤ 256 KiB                                                                                                                                                                                                                                      |
@@ -964,7 +964,7 @@ const job = await zl.cloud.os.capabilities.invoke({
 | ---------------------------- | ----------------- |
 | 每应用函数数                 | ≤ 32              |
 | 每应用 provider 数           | ≤ 64              |
-| `timeout_seconds`            | 1–300，默认 30    |
+| `timeout_seconds`            | 1–300，默认 30（`node-lts/1` 上限 90） |
 | `memory_mb`                  | 64–4096，默认 512 |
 | 调用输入                     | ≤ 256 KiB         |
 | 返回值                       | ≤ 256 KiB         |
@@ -1009,7 +1009,7 @@ const job = await zl.cloud.os.capabilities.invoke({
 
 ### `FUNCTION_DEADLINE_EXCEEDED`
 
-超过 `deadlineAt`。长任务请拆成多步（每步在 30 秒内完成，用作业或触发器串起来）；`node-lts/1` 下 `timeout_seconds` 实际上限 30，调大没有效果。
+超过 `deadlineAt`。若涉及 `os.ai.complete` 等耗时操作，请先在 `manifest.json` 将该函数的 `timeout_seconds` 显式调大至 `60`–`90`（`node-lts/1` 默认 30 秒，实际上限 **90 秒**，前端配合 `jobs.wait` 等待）；超过 90 秒的长任务请拆成多步用作业或触发器串起来。
 
 ### 云函数里读写被拒
 
