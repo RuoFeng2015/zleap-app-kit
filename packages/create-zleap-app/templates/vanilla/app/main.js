@@ -208,12 +208,16 @@ async function main() {
     filter = value;
     render();
   });
-  $('add').addEventListener('submit', (event) => {
-    event.preventDefault();
+  $('add-button').addEventListener('click', () => {
     const title = $('title').value.trim();
     if (!title) return;
     $('title').value = '';
     mutate(() => todos().add({ data: { title, done: false, created_at: Date.now() } }), '已添加');
+  });
+  $('title').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    $('add-button').click();
   });
   if (!(await connect())) return;
   todos().onChange?.(() => refresh());

@@ -291,3 +291,13 @@ test('updateScripts 给已有项目更新部署脚本并备份原文件', async 
   assert.equal(readFileSync(join(dir, 'scripts', 'zleap.mjs'), 'utf8'), readFileSync(join(sharedDir, 'scripts', 'zleap.mjs'), 'utf8'));
   assert.ok(existsSync(join(dir, 'scripts', 'zleap.mjs.bak')));
 });
+
+test('模板不依赖 HTML form 提交：移动端 iframe sandbox 只有 allow-scripts，没有 allow-forms', () => {
+  for (const template of ['react-ts', 'vanilla']) {
+    const dir = join(mkdtempSync(join(tmpdir(), 'zleap-form-')), 'app');
+    scaffold({ templateDir: join(root, 'packages/create-zleap-app/templates', template), targetDir: dir, name: 'a', packageName: 'a', cliPackage: '@zleap-ai/app-cli', cliVersion: '0.12.0', sdkPackage: '@zleap-ai/app-sdk' });
+    const file = template === 'vanilla' ? 'app/index.html' : 'src/App.tsx';
+    const source = readFileSync(join(dir, file), 'utf8');
+    assert.doesNotMatch(source, /<form\b/, `${template} 模板不应依赖 <form> 提交`);
+  }
+});

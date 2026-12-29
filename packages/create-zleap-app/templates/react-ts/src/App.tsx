@@ -1,6 +1,6 @@
 // 界面统一用官方样式 zleap.css 的 zl- 类（与 zleapOS 桌面同色、自动跟随亮 / 暗），应用特有的样式写在 index.css。
 // 每块数据都处理四种状态：加载中（骨架）、出错（说明 + 重试）、空（引导下一步）、有数据。
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import manifest from '../manifest.json';
 import { describeError, errorCode, hasProfile } from './cloud/client';
@@ -105,10 +105,9 @@ function TodoBoard() {
     }
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     const value = title.trim();
-    if (!value) return;
+    if (!value || busy) return;
     void mutate(async () => {
       await addTodo(value);
       setTitle('');
@@ -123,20 +122,26 @@ function TodoBoard() {
 
   return (
     <>
-      <form className="zl-composer" onSubmit={submit}>
+      <div className="zl-composer">
         <input
           className="zl-input"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              submit();
+            }
+          }}
           placeholder="下一件想完成的事…"
           maxLength={200}
           aria-label="新待办"
           disabled={busy}
         />
-        <button className="zl-btn zl-btn--primary" type="submit" disabled={!title.trim()} aria-busy={busy}>
+        <button className="zl-btn zl-btn--primary" type="button" onClick={submit} disabled={!title.trim() || busy} aria-busy={busy}>
           添加
         </button>
-      </form>
+      </div>
 
       {message ? <Alert tone={message.tone} title={message.tone === 'warning' ? '请先核对' : '操作失败'}>{message.text}</Alert> : null}
 
