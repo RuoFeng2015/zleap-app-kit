@@ -357,16 +357,23 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 
 #### 目前开放的能力
 
-| 能力 ID                | 安装确认时的文案     | 备注                   |
-| ---------------------- | -------------------- | ---------------------- |
-| `cloud.database.read`  | 读取本应用数据库     |                        |
-| `cloud.database.write` | 写入本应用数据库     |                        |
-| `cloud.storage.read`   | 读取本应用存储文件   |                        |
-| `cloud.storage.write`  | 写入本应用存储文件   |                        |
-| `os.agent.complete`    | 调用已授权的助手能力 | 必须同时声明 `backend` |
-| `os.work.read`         | —                    | 用法未在本文档站验证   |
-| `os.todos.read`        | —                    | 用法未在本文档站验证   |
-| `os.todos.write`       | —                    | 用法未在本文档站验证   |
+| 能力 ID                | 安装确认时的文案     | 备注                                                                                   |
+| ---------------------- | -------------------- | -------------------------------------------------------------------------------------- |
+| `cloud.database.read`  | 读取本应用数据库     |                                                                                        |
+| `cloud.database.write` | 写入本应用数据库     |                                                                                        |
+| `cloud.storage.read`   | 读取本应用存储文件   | 页面直读及云函数 `zl.cloud.os.storage.{read,list}`                                     |
+| `cloud.storage.write`  | 写入本应用存储文件   | 页面直传及云函数 `zl.cloud.os.storage.{write,delete}`                                  |
+| `os.ai.complete`       | 调用企业大模型补全   | 云函数原生调用 `zl.cloud.os.ai.complete`（需同时在 `provider.permissions.capabilities` 声明） |
+| `os.rag.read`          | 检索应用知识库       | 云函数调用 `zl.cloud.os.rag.search`                                                    |
+| `os.rag.write`         | 写入应用知识库       | 云函数调用 `zl.cloud.os.rag.{upsert,delete}`                                           |
+| `os.kb.search`         | 检索个人或企业知识库 | 云函数调用 `zl.cloud.os.kb.search`                                                     |
+| `os.notify.send`       | 发送通知消息         | 云函数调用 `os.notify.dispatch` / `os.notify.status`                                   |
+| `os.doc.process`       | 文档解析与模板渲染   | 云函数调用 `os.doc.{parse_table,render_template,extract,to_sag_markdown}`              |
+| `os.org.directory.read`| 读取组织架构通讯录   | 云函数调用 `os.org.{departments,members}`                                              |
+| `os.agent.complete`    | 调用已授权的助手能力 | 必须同时声明 `backend`                                                                 |
+| `os.work.read`         | —                    | 用法未在本文档站验证                                                                   |
+| `os.todos.read`        | —                    | 用法未在本文档站验证                                                                   |
+| `os.todos.write`       | —                    | 用法未在本文档站验证                                                                   |
 
 #### `optional` 的作用
 
