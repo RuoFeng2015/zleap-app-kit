@@ -247,10 +247,14 @@ export async function main(event, context) {
 | `invocationId`                          | **调用编号**——日志筛选用它                                                                                                            |
 | `jobId`                                 | 作业编号                                                                                                                              |
 | `attemptId`                             | 本次尝试编号（重试时不同）                                                                                                            |
-| `appId` / `environmentId`               | 应用、环境 ID（平台原始 `user_id` 与 `binding_id` 已从用户可见 `context` 剥离，防止跨应用关联）                                      |
-| `openid`                                | 调用者在本应用下的脱敏用户标识（推荐统一通过 `await zl.cloud.auth.getOpenId()` 获取）                                                 |
+| `appId` / `environmentId`               | 应用、环境 ID                                                                                                                         |
 | `traceId`                               | 链路追踪 ID                                                                                                                           |
 | `deadlineAt`                            | 截止时间（秒级时间戳）；过了之后 SDK 调用抛 `FUNCTION_DEADLINE_EXCEEDED`                                                              |
+| `userId` / `bindingId`（**已废弃**）    | 平台内部标识（纯 AI / 无集合函数下 `bindingId` 为空字符串）；**禁止**当作业务用户键或透传给前端                                      |
+
+> **`getContext()` 不含 `openid`**（注意）
+>
+> `zl.cloud.getContext()` **没有 `openid` 字段**（读取会得到 `undefined`）。获取当前调用者在本应用下的唯一业务身份，请始终调用 **`await zl.cloud.auth.getOpenId()`**（同次调用内 SDK 自动缓存，仅发一次网关请求）。
 
 ### `getLogger()`
 
