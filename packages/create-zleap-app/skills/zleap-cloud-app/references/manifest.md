@@ -357,16 +357,23 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 
 #### 目前开放的能力
 
-| 能力 ID                | 安装确认时的文案     | 备注                   |
-| ---------------------- | -------------------- | ---------------------- |
-| `cloud.database.read`  | 读取本应用数据库     |                        |
-| `cloud.database.write` | 写入本应用数据库     |                        |
-| `cloud.storage.read`   | 读取本应用存储文件   |                        |
-| `cloud.storage.write`  | 写入本应用存储文件   |                        |
-| `os.agent.complete`    | 调用已授权的助手能力 | 必须同时声明 `backend` |
-| `os.work.read`         | —                    | 用法未在本文档站验证   |
-| `os.todos.read`        | —                    | 用法未在本文档站验证   |
-| `os.todos.write`       | —                    | 用法未在本文档站验证   |
+| 能力 ID                | 安装确认时的文案     | 备注                                                                                   |
+| ---------------------- | -------------------- | -------------------------------------------------------------------------------------- |
+| `cloud.database.read`  | 读取本应用数据库     |                                                                                        |
+| `cloud.database.write` | 写入本应用数据库     |                                                                                        |
+| `cloud.storage.read`   | 读取本应用存储文件   | 页面直读及云函数 `zl.cloud.os.storage.{read,list}`                                     |
+| `cloud.storage.write`  | 写入本应用存储文件   | 页面直传及云函数 `zl.cloud.os.storage.{write,delete}`                                  |
+| `os.ai.complete`       | 调用企业大模型补全   | 云函数原生调用 `zl.cloud.os.ai.complete`（需同时在 `provider.permissions.capabilities` 声明） |
+| `os.rag.read`          | 检索应用知识库       | 云函数调用 `zl.cloud.os.rag.search`                                                    |
+| `os.rag.write`         | 写入应用知识库       | 云函数调用 `zl.cloud.os.rag.{upsert,delete}`                                           |
+| `os.kb.search`         | 检索个人或企业知识库 | 云函数调用 `zl.cloud.os.kb.search`                                                     |
+| `os.notify.send`       | 发送通知消息         | 云函数调用 `os.notify.dispatch` / `os.notify.status`                                   |
+| `os.doc.process`       | 文档解析与模板渲染   | 云函数调用 `os.doc.{parse_table,render_template,extract,to_sag_markdown}`              |
+| `os.org.directory.read`| 读取组织架构通讯录   | 云函数调用 `os.org.{departments,members}`                                              |
+| `os.agent.complete`    | 调用已授权的助手能力 | 必须同时声明 `backend`                                                                 |
+| `os.work.read`         | —                    | 用法未在本文档站验证                                                                   |
+| `os.todos.read`        | —                    | 用法未在本文档站验证                                                                   |
+| `os.todos.write`       | —                    | 用法未在本文档站验证                                                                   |
 
 #### `optional` 的作用
 
@@ -614,6 +621,26 @@ await db.collection('board').add({ data: { author: myId, text: '大家好' } });
 ```
 
 `author` 写别人的值会被 `RULE_DENIED` 拒绝；别人的帖子对你 `update` / `remove` 时按看不到处理。
+
+## `roles` — 声明式业务角色
+
+当应用在共享集合上需要按业务角色区分操作权限（如「基金经理 / 研究员」「审批人 / 经办人」）时，可在顶层声明 `roles`（最多 32 个）：
+
+```json
+"roles": [
+  { "id": "fund_manager", "title": "基金经理", "description": "可重置盘面，单笔上限 50000 股" },
+  { "id": "analyst", "title": "量化研究员", "description": "单笔上限 5000 股" }
+]
+```
+
+| 字段          | 必填 | 说明                                                                       |
+| ------------- | ---- | -------------------------------------------------------------------------- |
+| `id`          | ✅   | 角色唯一标识（建议小写蛇形，如 `hr_admin`、`analyst`）                     |
+| `title`       | ✅   | 角色展示名（在控制台成员角色分配中展示）                                   |
+| `description` |      | 角色职责说明（可选）                                                       |
+
+- 云函数内通过 `await zl.cloud.auth.getRoles()` 获取当前调用者被授予的角色 ID 列表（`string[]`）；
+- 本机联调使用 `zleap-app fn run <函数> --user alice --roles fund_manager` 模拟角色（若传入未在 `manifest.roles` 声明的角色，CLI 会输出 `warnings` 提醒）。
 
 ## `background` — 后台模式
 

@@ -26,16 +26,16 @@
 | 关窗后还要跑的任务、定时任务 | 云函数 + [触发器](triggers.md)                     | 前端代码随窗口消失           |
 | 批量处理数据                 | 云函数                                            | 不受窗口生命周期限制         |
 | 只是读一条文档 / 改一条文档  | `logic_unit` 或 `builtin`（`clouddb.document.*`） | 不进函数沙箱，不需要签名发布 |
-| 调用大模型                   | `builtin` + `os.agent.complete`                   | 平台持有凭据，应用不接触密钥 |
+| 调用大模型                   | 云函数 `zl.cloud.os.ai.complete`（推荐）或 `builtin` + `os.agent.complete` | 平台托管企业模型与凭据，应用不接触密钥，`fn new --os-caps os.ai.complete` 一步声明 |
 
 ## 用命令行新建、本地运行（推荐） {#cli}
 
 不用手写下面三处声明：在项目根目录用 `zleap-app fn`（脚手架项目里是 `npm run fn -- …`，需要 `@zleap-ai/app-cli` 0.12.12 及以上）。
 
 ```bash
-zleap-app fn new summarize --collection notes --effect write --title 汇总笔记
+zleap-app fn new summarize --collection notes --effect write --os-caps os.ai.complete --title 汇总笔记
 zleap-app fn list                                          # 列出函数，检查三处声明是否对得上
-zleap-app fn run summarize --event '{"message":"hi"}'      # 本机运行，不连 OS
+zleap-app fn run summarize --event '{"message":"hi"}' --user alice --roles editor
 # npm run deploy 之后：
 zleap-app fn invoke summarize --event '{"message":"hi"}'   # 按函数名调用开发环境
 zleap-app fn logs [调用编号]                                # 开发环境的云函数日志
@@ -230,8 +230,9 @@ export async function main(event, context) {
 | `zl.cloud.os.database.mutate(args)`                    | 写：`add` / `set` / `update` / `remove`（配合 schema `x-zleap-unique` 触发 `DUPLICATE_KEY` 唯一拦截）                                             |
 | `zl.cloud.os.database.batchMutate(args)`               | 跨集合原子批量变更（单批 1–20 条，最多跨 5 个集合，需 `operation_id` 与 `request_id`）                                                            |
 | `zl.cloud.os.capabilities.invoke(args)`                | 调用已在 `provider.permissions.capabilities` 声明的平台内置能力（如 `os.doc.to_sag_markdown`、`os.rag.search`、`os.rag.upsert`、`os.notify.dispatch`、`os.org.members`） |
-| `zl.cloud.os.ai.complete(input)`                       | 原生调用企业大模型补全（`{ prompt, system?, model?, temperature?, max_tokens? }`，需声明 `os.ai.complete` 能力）                                 |
+| `zl.cloud.os.ai.complete(input)`                       | 原生调用企业大模型补全（`{ prompt, system?, model?, temperature?, max_tokens? }`，需声明 `os.ai.complete` 能力；本地 `fn run` 自动返回类型匹配的 stub） |
 | `zl.cloud.os.rag.{search,upsert,delete}(input)`        | 原生调用企业知识库 / SAG2 检索与索引写入（需声明 `os.rag.read` / `os.rag.write` 能力）                                                           |
+| `zl.cloud.os.kb.search(input)`                         | 检索当前用户可访问的个人或企业知识库（需声明 `os.kb.search` 能力）                                                                               |
 | `zl.cloud.os.storage.{read,write,delete,list}(input)`  | 云函数读写应用隔离文件存储（保留 `mime_type` 与 `sha256`，单文件 ≤ 50 MB，需声明 `cloud.storage.read` / `cloud.storage.write`）                  |
 | `await zl.cloud.auth.getOpenId()`                      | 调用者在本应用里的 `openid`（与页面 `zl.auth.getIdentity()` 一致，不需要用户同意；无 `permissions.data` 的纯计算/鉴权函数也可调用）              |
 | `await zl.cloud.auth.getRoles()`                       | 调用者在当前应用下被授予的业务角色 ID 列表（配合 `manifest.roles` 声明式 RBAC，本地可用 `--roles` 注入）                                        |
@@ -442,6 +443,47 @@ await zl.cloud.os.database.mutate({
 >
 > 回退的两个来源：页面用 `zl.auth.getIdentity()` 拿到 `openid` 作为输入传入（这只是业务参数，函数无法再向平台核验）；或者用私有集合文档自带的 `_openid`（`examples/moments` 的 `stats` 就是这么做的）。
 > `getContext().userId` 是平台内部用户 ID，不要用它区分业务用户，也不要存它、返回给前端。
+
+### 跨集合原子批量变更（`batchMutate`）
+
+当一次业务动作需要同时更新多个集合（如扣减余额并写入订单流水、推进关卡并广播战报）时，使用 `zl.cloud.os.database.batchMutate` 在单一数据库事务内原子提交：
+
+- `operations`：1–20 条变更操作数组，最多跨 5 个集合；每项结构与 `mutate` 相同（`collection`、`operation`、`document_key`、`data`、`expected_version` 等），无需重复传 `operation_id`/`request_id`；
+- `atomic`：默认 `true`，任一条校验或 `expected_version` 乐观锁失败时整批回滚；
+- `expected_version`：支持数字（如 `3`）或数字字符串（如 `'3'`），函数网关统一规范化为整型校验；
+- 返回 `{ operation_id, atomic, results: [{ collection, document: { _id, _version, ... }, deleted, stats }] }`。
+
+```js
+const res = await zl.cloud.os.database.batchMutate({
+  atomic: true,
+  operation_id: operationIdFor(ctx, 'trade'),
+  request_id: `${ctx.invocationId}:trade`,
+  operations: [
+    {
+      collection: 'portfolios',
+      operation: 'update',
+      document_key: portfolioId,
+      expected_version: portfolio._version,
+      data: { cash: nextCash, updated_at: Date.now() },
+    },
+    {
+      collection: 'orders',
+      operation: 'add',
+      data: { symbol, shares, price, created_at: Date.now() },
+    },
+  ],
+});
+```
+
+### 平台内置能力返回结构（`os.ai` / `os.rag` / `os.storage`）
+
+- **`zl.cloud.os.ai.complete({ prompt, system?, model?, temperature?, max_tokens? })`**：
+  返回 `{ text, model, prompt_tokens, completion_tokens, finish_reason }`（本机 `fn run` 桩会附带 `local_stub: true`）。
+- **`zl.cloud.os.rag.search({ namespace, query, allowed_partitions, top_k? })`**：
+  返回 `{ hits }`，每条命中对象结构为：
+  `{ doc_key, partition_tag, source_version, title, snippet, content?, score, metadata? }`。
+- **`zl.cloud.os.storage.{write,read,delete,list}`**：
+  单文件返回 `{ path, mime_type, size_bytes, sha256, updated_at }`（`read` 额外带 `content_base64`；注意 `updated_at` 为 **Unix 秒级时间戳**，转 JS `Date` 请乘 `1000`）。本机 `fn run` 会持久化到 `.zleap/fn-data.json.storage.json` 与 `.zleap/fn-data.json.rag.json` 并计算真实 SHA-256。
 
 ### 读写失败时拿到什么
 
@@ -709,7 +751,7 @@ npx zleap-app publish dist
 ```js
 const pending = await zl.cloud.os.capabilities.invoke({
   id: 'com.example.studio.review-draft', // provides[].id
-  input: { draft_id: 'd-001' }, // ≤ 64 KiB，按 input_schema 校验
+  input: { draft_id: 'd-001' }, // ≤ 256 KiB，按 input_schema 校验
   waitSeconds: 25, // 0–25，在服务端等终态；默认 0 立即返回
   // operationId: 'op_…'                 // 可选，不传由 SDK 生成
 });
@@ -913,7 +955,7 @@ const job = await zl.cloud.os.capabilities.invoke({
 | 每应用 provider 数           | ≤ 64              |
 | `timeout_seconds`            | 1–300，默认 30    |
 | `memory_mb`                  | 64–4096，默认 512 |
-| 调用输入                     | ≤ 64 KiB          |
+| 调用输入                     | ≤ 256 KiB         |
 | 返回值                       | ≤ 256 KiB         |
 | 同时进行中的后台作业（每人） | ≤ 16              |
 

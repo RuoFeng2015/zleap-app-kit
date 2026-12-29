@@ -429,7 +429,7 @@ const uploaded = await zl.cloud.uploadFile({
 
 | 限制       | 值                                         |
 | ---------- | ------------------------------------------ |
-| 单文件大小 | ≤ **4 MiB**，超出抛 `SCHEMA_INVALID`       |
+| 单文件大小 | ≤ **100 MiB**，超出抛 `SCHEMA_INVALID`     |
 | 分块       | **256 KiB**，最多 16 块，SDK 最多 2 块并行 |
 
 上传流程：先算整文件 SHA-256 → `begin` → 逐块上传（每块带 SHA-256）→ `commit`，服务端再校验整文件摘要。
@@ -637,7 +637,7 @@ if (job.status !== 'succeeded') throw new Error(job.errorCode || job.status);
 | 参数          | 说明                                       |
 | ------------- | ------------------------------------------ |
 | `id`          | 能力 ID，`^[A-Za-z][A-Za-z0-9_.-]{0,127}$` |
-| `input`       | 入参对象，序列化后 ≤ **64 KiB**            |
+| `input`       | 入参对象，序列化后 ≤ **256 KiB**           |
 | `operationId` | 可选，不传自动生成                         |
 | `waitSeconds` | 0–25，默认 0（提交后立即返回）             |
 
@@ -757,8 +757,8 @@ todos.add({
 | 在途请求                                         | ≤ 8                                                                         |
 | 单次请求超时                                     | 30 秒；握手 15 秒                                                           |
 | 操作编号                                         | 首次使用 300 秒窗口，回执保留 24 小时                                       |
-| 单文件                                           | ≤ 4 MiB                                                                     |
-| 能力调用入参                                     | ≤ 64 KiB，`waitSeconds` ≤ 25                                                |
+| 单文件                                           | ≤ 100 MiB                                                                   |
+| 能力调用入参                                     | ≤ 256 KiB，`waitSeconds` ≤ 25                                               |
 | 页面 API（`zl.cloud.os.api`）                    | 仅部署开启 `APP_PAGE_API_ENABLED` 时可用；不支持二进制上传 / 下载与流式响应 |
 | 事务 / 批量写 / 游标分页 / 临时 URL / 跨应用调用 | 不支持                                                                      |
 

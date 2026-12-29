@@ -622,6 +622,26 @@ await db.collection('board').add({ data: { author: myId, text: '大家好' } });
 
 `author` 写别人的值会被 `RULE_DENIED` 拒绝；别人的帖子对你 `update` / `remove` 时按看不到处理。
 
+## `roles` — 声明式业务角色
+
+当应用在共享集合上需要按业务角色区分操作权限（如「基金经理 / 研究员」「审批人 / 经办人」）时，可在顶层声明 `roles`（最多 32 个）：
+
+```json
+"roles": [
+  { "id": "fund_manager", "title": "基金经理", "description": "可重置盘面，单笔上限 50000 股" },
+  { "id": "analyst", "title": "量化研究员", "description": "单笔上限 5000 股" }
+]
+```
+
+| 字段          | 必填 | 说明                                                                       |
+| ------------- | ---- | -------------------------------------------------------------------------- |
+| `id`          | ✅   | 角色唯一标识（建议小写蛇形，如 `hr_admin`、`analyst`）                     |
+| `title`       | ✅   | 角色展示名（在控制台成员角色分配中展示）                                   |
+| `description` |      | 角色职责说明（可选）                                                       |
+
+- 云函数内通过 `await zl.cloud.auth.getRoles()` 获取当前调用者被授予的角色 ID 列表（`string[]`）；
+- 本机联调使用 `zleap-app fn run <函数> --user alice --roles fund_manager` 模拟角色（若传入未在 `manifest.roles` 声明的角色，CLI 会输出 `warnings` 提醒）。
+
 ## `background` — 后台模式
 
 ```json
