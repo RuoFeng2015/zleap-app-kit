@@ -34,7 +34,15 @@ function zleapPackage(): Plugin {
       const functions = resolve(root, 'cloudfunctions');
       if (existsSync(functions)) {
         for (const file of listFiles(functions, root)) {
-          if (file.includes('/node_modules/')) continue; // 运行时自带 @zleap/app-cloud-server，不要打包依赖
+          if (
+            file.includes('/node_modules/') ||
+            file.endsWith('.d.ts') ||
+            file.endsWith('/jsconfig.json') ||
+            file.endsWith('/.DS_Store') ||
+            file.endsWith('/Thumbs.db')
+          ) {
+            continue; // 运行时自带 @zleap/app-cloud-server，编辑器辅助文件与系统元数据不打进 dist/
+          }
           this.emitFile({ type: 'asset', fileName: file, source: readFileSync(resolve(root, file)) });
         }
       }
