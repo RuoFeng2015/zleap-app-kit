@@ -1,30 +1,30 @@
 {
   "darwin": {
     "file": "bin/zleap-app",
-    "sha256": "6eb7af103f1d8ad13d9991d54bf5226a02044b6cc05ce2cf571c3f99df1c46f1",
-    "commit": "9bee452c4",
-    "source": "9c52fcae23c72ea9a9629980d38e266475d6cf020460105f59ed4fa859e175c7",
-    "sdk": "aaad565598df4eaf9f714975eca6b0e5e619eea0336be79b0538657969cf4533"
+    "sha256": "56f4d5a169e26102a9c3f009135e654627c4f1f1afc66e857885a1aa34110cfc",
+    "commit": "bc7bb4f40",
+    "source": "784159dd00fc6a9290c9636fc0d1f50151841625758d6779ce79c011d3177dae",
+    "sdk": "57f2e3a4df7947e714cd17380518f059464974bf551badaf9be25b7f5af3f008"
   },
   "linux-x64": {
     "file": "bin/zleap-app",
-    "sha256": "65971aa61f626995020385685e98308e00e275ce1f3af4c271ca0c6381ba808f",
-    "commit": "9bee452c4",
-    "source": "9c52fcae23c72ea9a9629980d38e266475d6cf020460105f59ed4fa859e175c7",
-    "sdk": "aaad565598df4eaf9f714975eca6b0e5e619eea0336be79b0538657969cf4533"
+    "sha256": "2a1568e6df021ff41e908bcf524f9a0fc5485d1e0efc7c26e3e84b63008d79b8",
+    "commit": "bc7bb4f40",
+    "source": "784159dd00fc6a9290c9636fc0d1f50151841625758d6779ce79c011d3177dae",
+    "sdk": "57f2e3a4df7947e714cd17380518f059464974bf551badaf9be25b7f5af3f008"
   },
   "linux-arm64": {
     "file": "bin/zleap-app",
-    "sha256": "7d37e2226fdb5d40c869854a5c76d876e52a30bef39da9d99b44843e3b37575d",
-    "commit": "9bee452c4",
-    "source": "9c52fcae23c72ea9a9629980d38e266475d6cf020460105f59ed4fa859e175c7",
-    "sdk": "aaad565598df4eaf9f714975eca6b0e5e619eea0336be79b0538657969cf4533"
+    "sha256": "97394bdaf81e494023892a02d27da06c0db8b0edaff09a33e7a0179acbaefdb9",
+    "commit": "bc7bb4f40",
+    "source": "784159dd00fc6a9290c9636fc0d1f50151841625758d6779ce79c011d3177dae",
+    "sdk": "57f2e3a4df7947e714cd17380518f059464974bf551badaf9be25b7f5af3f008"
   },
   "win32-x64": {
     "file": "bin/zleap-app.exe",
-    "sha256": "f2ed59f667ae1844a1e4260e5825b7e7d20401231d735188904544521e43bf30",
-    "commit": "9bee452c4",
-    "source": "9c52fcae23c72ea9a9629980d38e266475d6cf020460105f59ed4fa859e175c7",
-    "sdk": "aaad565598df4eaf9f714975eca6b0e5e619eea0336be79b0538657969cf4533"
+    "sha256": "56528ac108209f664e95df10002349cdfc6f260e6635f9b3a1eaa3e261179e62",
+    "commit": "bc7bb4f40",
+    "source": "784159dd00fc6a9290c9636fc0d1f50151841625758d6779ce79c011d3177dae",
+    "sdk": "57f2e3a4df7947e714cd17380518f059464974bf551badaf9be25b7f5af3f008"
   }
 }

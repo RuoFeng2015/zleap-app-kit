@@ -1,6 +1,6 @@
 {
   "name": "@zleap-ai/app-cli-win32-x64",
-  "version": "0.12.17",
+  "version": "0.12.18",
   "description": "zleap-app 预编译二进制（win32 x64 / arm64），由 @zleap-ai/app-cli 自动选用",
   "license": "MIT",
   "repository": {
@@ -19,8 +19,8 @@
   ],
   "preferUnplugged": true,
   "zleapApp": {
-    "commit": "9bee452c4",
-    "sha256": "f2ed59f667ae1844a1e4260e5825b7e7d20401231d735188904544521e43bf30",
-    "source": "9c52fcae23c72ea9a9629980d38e266475d6cf020460105f59ed4fa859e175c7"
+    "commit": "bc7bb4f40",
+    "sha256": "56528ac108209f664e95df10002349cdfc6f260e6635f9b3a1eaa3e261179e62",
+    "source": "784159dd00fc6a9290c9636fc0d1f50151841625758d6779ce79c011d3177dae"
   }
 }
