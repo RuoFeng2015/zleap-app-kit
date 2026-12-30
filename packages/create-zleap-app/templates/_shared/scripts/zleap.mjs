@@ -4,6 +4,8 @@
 //   npm run login  [-- --target https://os.example.com] [--browser-timeout 10m]  浏览器授权，保存开发会话（自动续期，最长 30 天）
 //   npm run deploy [-- --no-build] [--no-install] [--no-source]
 //                                                         构建 → 检查 → zleap-app deploy（上传开发版本并附带源码快照 → 安装/切换 → 按诊断准备资源）
+//   npm run pack:zip [-- --output out/app.zip] [--no-build] [--no-source]
+//                                                         构建 → 检查 → 打出单一全功能 ZIP（根目录为运行态，.zleap-source/ 附带完整源码；服务端上传自动安全拆包）
 //   npm run status                                        查看本应用的安装、权限与可用版本
 //   npm run versions                                      列出全部成员上传的开发版本、当前线上版本和发布记录
 //   npm run release [-- --version-id <id>] [--notes 说明] [--yes]
@@ -17,7 +19,8 @@
 //
 // 设计约束（与平台一致）：结果未知（COMMIT_UNKNOWN）时不自动重试；不替你做数据迁移；不碰生产环境。
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -603,12 +606,82 @@ async function freePort(start, count) {
   throw new StepError(`${start}–${start + count - 1} 端口都被占用：用 npm run preview -- --port <端口> 指定一个空闲端口`);
 }
 
+const UNIFIED_SOURCE_SKIP_DIRS = new Set(['node_modules', 'dist', 'out', '.git', '.zleap', '.zleap-package', '.zleap-source']);
+const UNIFIED_SOURCE_SKIP_FILE = /^(\.env.*|.*\.pem|.*\.key|.*\.p12|.*\.pfx|id_rsa.*|id_ed25519.*|\.npmrc|\.ds_store|.*\.log|.*\.tsbuildinfo)$/i;
+
+function copyUnifiedSource(srcDir, dstDir) {
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) {
+      if (UNIFIED_SOURCE_SKIP_DIRS.has(entry.name)) continue;
+      const nextDst = join(dstDir, entry.name);
+      mkdirSync(nextDst, { recursive: true });
+      copyUnifiedSource(join(srcDir, entry.name), nextDst);
+    } else if (entry.isFile()) {
+      if (UNIFIED_SOURCE_SKIP_FILE.test(entry.name)) continue;
+      mkdirSync(dstDir, { recursive: true });
+      copyFileSync(join(srcDir, entry.name), join(dstDir, entry.name));
+    }
+  }
+}
+
+async function pack() {
+  if (!has('no-build')) {
+    if (project.build) {
+      log('构建运行产物...');
+      npmRun('build');
+    } else if (project.sdkDir) {
+      syncSdk();
+    }
+  }
+  const runtimeDir = resolve(root, packageDir);
+  if (!existsSync(runtimeDir)) throw new StepError(`未找到运行产物目录 ${packageDir}，请先构建`);
+  log(`检查应用包（${packageDir}）...`);
+  const checked = cli(['check', packageDir], { capture: true, liveStderr: true });
+  if (checked.code !== 0) {
+    throw new StepError(checked.stderr || checked.stdout || 'zleap-app check 未通过');
+  }
+  const m = readJSON(manifestFile, {});
+  const appKey = String(m?.appid || m?.app_key || 'app').replace(/[^A-Za-z0-9._-]+/g, '-');
+  const ver = String(m?.version || '0.1.0').replace(/[^A-Za-z0-9._-]+/g, '-');
+  const outPath = resolve(root, option('output') || join('out', `${appKey}-v${ver}.zip`));
+  mkdirSync(dirname(outPath), { recursive: true });
+
+  if (has('no-source')) {
+    const packed = cli(['pack', packageDir, '--output', outPath], { capture: true, liveStderr: true });
+    if (packed.code !== 0) throw new StepError(packed.stderr || packed.stdout || 'zleap-app pack 失败');
+    ok(`已生成运行包（不含源码）：${outPath}`);
+    return;
+  }
+
+  const stage = mkdtempSync(join(tmpdir(), 'zleap-unified-'));
+  try {
+    cpSync(runtimeDir, stage, { recursive: true });
+    const srcStage = join(stage, '.zleap-source');
+    mkdirSync(srcStage, { recursive: true });
+    copyUnifiedSource(root, srcStage);
+    rmSync(outPath, { force: true });
+    if (process.platform === 'win32') {
+      run('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${stage}\\*' -DestinationPath '${outPath}' -Force`]);
+    } else {
+      const zipRes = spawnSync('zip', ['-qr', outPath, '.'], { cwd: stage, stdio: 'inherit' });
+      if (zipRes.status !== 0) throw new StepError('zip 打包失败，请确认系统已安装 zip 命令');
+    }
+    const sizeMiB = (statSync(outPath).size / 1024 / 1024).toFixed(2);
+    ok(`已生成单一全功能包（含 .zleap-source 完整源码，${sizeMiB} MiB）：${outPath}`);
+  } finally {
+    rmSync(stage, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   switch (command) {
     case 'login':
       return login();
     case 'deploy':
       return deploy();
+    case 'pack':
+      return pack();
     case 'status':
       return passthrough(['diagnose', currentAppId()]);
     case 'logs':
@@ -624,7 +697,7 @@ async function main() {
     case 'sdk':
       return syncSdk();
     default:
-      console.log('用法：node scripts/zleap.mjs <login|deploy|open|status|logs|versions|release|preview|sdk>');
+      console.log('用法：node scripts/zleap.mjs <login|deploy|pack|open|status|logs|versions|release|preview|sdk>');
       process.exitCode = 1;
   }
 }

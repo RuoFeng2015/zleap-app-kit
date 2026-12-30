@@ -14,7 +14,7 @@
   "scripts": {
     "preview": "node scripts/zleap.mjs preview",
     "check": "node scripts/zleap.mjs sdk && zleap-app check app",
-    "pack:zip": "node scripts/zleap.mjs sdk && zleap-app pack app --output out/app.zip",
+    "pack:zip": "node scripts/zleap.mjs pack",
     "login": "node scripts/zleap.mjs login",
     "deploy": "node scripts/zleap.mjs deploy",
     "open": "node scripts/zleap.mjs open",

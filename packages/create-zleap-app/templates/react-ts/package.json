@@ -15,7 +15,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "check": "npm run build && zleap-app check dist",
-    "pack:zip": "npm run build && zleap-app pack dist --output out/app.zip",
+    "pack:zip": "node scripts/zleap.mjs pack",
     "login": "node scripts/zleap.mjs login",
     "deploy": "node scripts/zleap.mjs deploy",
     "open": "node scripts/zleap.mjs open",
