@@ -222,8 +222,8 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
 | `navigationStyle` |          | `default` | `default` 宿主画导航栏 / `custom` WebView 从屏幕顶端铺满、只保留右上角胶囊                                     |
 | `navigationBar`   |          | —         | 仅 `default`：`title`（1–20 字，缺省取应用名）、`backgroundColor`（`#rrggbb`）、`textStyle`（`black` / `white`） |
 | `backgroundColor` |          | —         | WebView 背景与加载间隙，`#rrggbb`                                                                              |
-| `orientation`     |          | `portrait` | `portrait` / `auto`（允许旋转）                                                                                |
-| `maxWidth`        |          | —         | 320–1200：宽屏（平板等）限宽（PC 端不打开仅移动端应用）                                                       |
+| `orientation`     |          | `portrait` | `portrait` / `auto`（允许旋转）；折叠屏（iPhone Duo）上宿主跟随设备姿态，不按它锁方向                          |
+| `maxWidth`        |          | —         | 320–1200：宽屏（短边 ≥ 600 的平板、iPhone Duo 内屏）画布限宽并居中，两侧留深色底；不写时只有 Duo 展开横屏默认 480，手机与半折叠（书式 / 笔记本式）不套 |
 | `minHostApi`      |          | `1.0.0`   | 需要的宿主协议下限（semver）；低于它启动失败 `HOST_TOO_OLD`                                                    |
 | `requiredApis`    |          | `[]`      | 启动预检的宿主方法名（如 `ui.showToast`）；缺任一项启动失败 `FEATURE_UNAVAILABLE`                               |
 | `routing`         |          | —         | `{ mode, initialRoute, tabBarRoutes, pages }`，见下                                                            |
@@ -250,6 +250,12 @@ ZIP 根目录还必须有 `index.html`（入口）和**非空的 `LICENSE` 文�
   `effect` 是 `read` / `write`（缺省 `write`）；`mode` 是 `page` / `background`（后台执行要 `cloudCapability`）；
   `input` 是 `[{ key, label, required? }]`；`assistant: true` 表示助手可以通过标题 / 关键词发现它；
   `allowFrom` 列出允许调用的来源 appKey。规则见 [手机小程序](miniprogram.md)。
+
+**折叠屏（iPhone Duo）**：内屏展开时宿主不锁方向；展开横屏把画布按 `maxWidth` 限宽居中（缺省 480），
+展开竖屏的顶部把标题与胶囊收进状态区同一带（顶栏只占状态带高度，不再多空出一条导航栏）。
+小程序运行时用 `zl.system.getSystemSetting().foldable`（1.6.0 起，旧 SDK 也能读）或
+`zl.system.getFoldableInfo()` 拿姿态（`cover` / `flat` / `book` / `laptop`）、折痕带与顶栏样式，
+宿主在变化时发 `foldChange` 事件；字段见 [手机宿主 API 参考](mini-host-api.md) 的「折叠屏（iPhone Duo）参数」。
 
 方法清单、参数与返回见 [手机宿主 API 参考](mini-host-api.md)。
 

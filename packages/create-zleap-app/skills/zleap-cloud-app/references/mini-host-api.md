@@ -4,7 +4,7 @@
 
 手机小程序（在 zleap-app 里运行的云开发应用）可用的宿主接口。它们在 SDK 里以 `zl.*` 暴露，在宿主契约里用「宿主方法名」
 （`system.getWindowInfo` 这种）标识；**manifest 的 `mobile.requiredApis` 和 `host_api.requires` 里写的是宿主方法名**。
-当前宿主契约 `hostApi` 为 **1.4.0**。
+当前宿主契约 `hostApi` 为 **1.6.0**。
 
 - 本表能力只属于**仅移动端**小程序（`runtime.ui.platform: "mobile"` / `mobile.enabled: true`，在 zleap-app 里运行）。目前 PC 与移动端平台互斥，PC 端不展示、不打开仅移动端应用，也不提供这些手机宿主能力（直接调用返回 `UNSUPPORTED_OPERATION`，`zl.system.canIUse(name)` 为 `false`）。
   桌面端也能用的 `zl.auth.*`、`zl.app.*` 见 [版本更新与授权登录](app-runtime.md)；Cloud SDK（`zl.cloud`）见 Cloud SDK 使用（文档站 /guide/sdk）。
@@ -25,13 +25,41 @@
 | ----------------------------- | ---------------------------------------------- | -------------------------------- | ------------ | ------------------------------------------------------------------ |
 | `system.getWindowInfo`        | `zl.system.getWindowInfo()`                    | `wx.getWindowInfo`               | 1.0.0        | 视口与屏幕信息（见下「关键返回结构」）——**也是启动时的握手调用**   |
 | `system.getDeviceInfo`        | `zl.system.getDeviceInfo()`                    | `wx.getDeviceInfo`               | 1.0.0        | `{ platform: 'ios' \| 'android', system, isFoldable }`             |
+| `system.getFoldableInfo`      | `zl.system.getFoldableInfo()`（下一版 SDK；现在用 `getSystemSetting().foldable`） | — | 1.6.0 | 折叠屏形态：姿态 / 铰链 / 折痕 / 顶栏样式（见下「折叠屏（iPhone Duo）参数」） |
 | `system.getAppBaseInfo`       | `zl.system.getAppBaseInfo()`                   | `wx.getAppBaseInfo`              | 1.0.0        | `{ host, hostVersion, hostBuild, hostApi, language, theme }`       |
 | `system.getMenuButtonRect`    | `zl.system.getMenuButtonBoundingClientRect()`  | `wx.getMenuButtonBoundingClientRect` | 1.0.0    | 右上角胶囊矩形（屏幕坐标）；CSS 变量里已有视口坐标版               |
 | `system.getLaunchOptions`     | `zl.system.getLaunchOptions()`                 | `wx.getLaunchOptionsSync`        | 1.0.0        | `{ scene, query, referrerInfo? }`，见下                            |
-| `system.getSystemSetting`     | `zl.system.getSystemSetting()`                 | `wx.getSystemSetting`            | 1.1.0        | 目前只有 `{ deviceOrientation }`                                   |
+| `system.getSystemSetting`     | `zl.system.getSystemSetting()`                 | `wx.getSystemSetting`            | 1.1.0        | `{ deviceOrientation, foldable }`；`foldable` 是 `FoldableInfo`（1.6.0 起，SDK 原样透传，旧 SDK 也能读） |
 | —（SDK 组合）                 | `zl.system.getLayoutInfo()`                    | —                                | 1.0.0        | `getWindowInfo` + 胶囊 → 导航栏高度 / `navigationBarBottom` / `menuButton.reservedRight` 等 |
 | —（SDK 本地）                 | `zl.system.canIUse(name)`                       | `wx.canIUse`                     | 1.0.0        | 读握手时下发的 `apis`，不发请求；**握手前和桌面端一律 `false`**      |
 | —（SDK 本地）                 | `zl.system.getCapabilities()`                   | —                                | 1.0.0        | `{ hostApi, apis }`（`zl.ready()` 的返回值）                        |
+
+**折叠屏（iPhone Duo）参数**：`FoldableInfo` 描述当前形态，非折叠设备只有 `{ isFoldable: false }`。
+
+| 字段 | 取值 | 说明 |
+| --- | --- | --- |
+| `isFoldable` | boolean | 是否折叠屏 |
+| `display` | `cover` / `inner` | 合上外屏 / 展开内屏 |
+| `hinge` | `closed` / `partiallyOpen` / `fullyOpen` / `unknown` | 铰链原始读数（`unknown` 是读数缺失时的兜底，按平放处理） |
+| `pose` | `cover` / `flat` / `book` / `laptop` | 归纳后的形态：外屏 / 平放展开 / 半折书式（竖折痕）/ 半折笔记本式（横折痕） |
+| `division` | `{ left, top, width, height, orientation: 'vertical' \| 'horizontal', active }` | 折痕带（画布坐标）；`active: false` 是平放后的残留读数，不算折痕 |
+| `occlusion` | `{ left, top, width, height }` | 顶部遮挡（摄像头 / 状态角标），可能缺省 |
+| `topChrome` | `bar` / `corner` | 宿主顶栏样式：`corner` 是 Duo 展开竖屏，标题与胶囊收进状态区同一带（与系统角标并排），顶栏只占 `topChromeHeight` |
+| `topChromeHeight` | number | 宿主顶栏实际占用高度（与 `screenTop` 同口径；`custom` 导航下 WebView 从 0 开始） |
+
+- 读法：宿主的 `system.getFoldableInfo`（协议 1.6.0）返回整份结构；SDK 0.13.x 还没有同名包装，
+  **现在就能用**的是 `zl.system.getSystemSetting()` 里的 `foldable`（同一结构，SDK 原样透传），
+  以及 `zl.system.getDeviceInfo().isFoldable`。下一版 SDK 会导出 `zl.system.getFoldableInfo()` 与
+  `foldChange` 订阅。
+- 变化：形态 / 折痕 / 顶栏变了宿主发 `foldChange` 事件（载荷同 `FoldableInfo`）。书式 ↔ 笔记本式 ↔
+  平放可以同尺寸切换，不会触发 `windowResize`。
+- `corner` 顶栏下 `menuButton.top` 可能小于 `statusBarHeight`：自定义导航请按 `menuButton` 的
+  top / bottom 对齐标题（标题中心 = 胶囊中心），不要用 `statusBarHeight + 44` 推导航栏高度；
+  想完整利用顶部时只避让 `occlusion` 与胶囊。
+- 布局建议：`pose === 'book'` / `'laptop'` 时用 `division` 切成两栏、内容各占一半；
+  `flat` 且 `topChrome === 'corner'`（展开竖屏）按平板竖屏排；`cover` 就是普通手机。
+  zleap-app 在 Duo 展开横屏时会把画布限宽居中（见 [Manifest v2 配置](manifest.md) 的 `maxWidth`），
+  `getWindowInfo()` 报到的 `screenWidth` 已经是画布宽度。
 
 ### `zl.ui` — 宿主绘制的界面
 
@@ -153,6 +181,7 @@ SDK 还提供：
 | `pageChange`   | `zl.nav.onPageChange(cb)`                          | 1.1.0        | `PageStack`（见下）                                           |
 | `backRequest`  | `zl.nav.onBackRequest(cb)`                         | 1.2.0        | `{ action: 'back' \| 'home', requestId, initialRoute }`       |
 | `updateReady`  | 通过 `zl.app.getUpdateManager().onUpdateReady(cb)` | 1.0.0        | `UpdateCheckResult`                                           |
+| `foldChange`   | `zl.system.onFoldChange(cb)` / `offFoldChange`（下一版 SDK；当前读 `getSystemSetting().foldable`） | 1.6.0 | `FoldableInfo`（见上「折叠屏（iPhone Duo）参数」） |
 
 订阅函数返回一个取消订阅的函数；不订阅的事件宿主不会推送。
 
@@ -170,6 +199,7 @@ SDK 在握手完成与每次窗口变化时写入；`zleap.css` 给出 0px / `10
 | `--zl-keyboard-height`                                                                     | 键盘高度                             |
 | `--zl-navigation-bar-height` / `--zl-navigation-bar-bottom` / `--zl-custom-navigation-height` | 导航栏高度 / 下沿（自定义头部用） |
 | `--zl-menu-button-right-gap` / `--zl-menu-button-reserved-right`                            | 胶囊距右边距 / 胶囊占掉的右侧宽度    |
+| `--zl-fold-pose` / `--zl-fold-display` / `--zl-fold-hinge` / `--zl-top-chrome`（下一版 SDK） | 折叠形态，取值同 `FoldableInfo`；未更新时读 `getSystemSetting().foldable` |
 
 **不要用 `env(safe-area-inset-*)`**（跨域 iframe 里不可靠）；也不要假设握手前就有值——首帧可能还是 0px。
 
@@ -188,6 +218,20 @@ SDK 在握手完成与每次窗口变化时写入；`zleap.css` 给出 0px / `10
   "safeAreaInsets": { "top": 0, "right": 0, "bottom": 34, "left": 0 },
   "orientation": "portrait"
 }
+
+// zl.system.getFoldableInfo() / zl.system.getSystemSetting().foldable（单位 CSS 像素）
+{
+  "isFoldable": true,
+  "display": "inner",                         // cover | inner
+  "hinge": "partiallyOpen",                   // closed | partiallyOpen | fullyOpen | unknown
+  "pose": "book",                             // cover | flat | book | laptop
+  "division": { "left": 455.5, "top": 0, "width": 40, "height": 669, "orientation": "vertical", "active": true },
+  "occlusion": { "left": 867, "top": 0, "width": 84, "height": 124 },
+  "topChrome": "bar",                         // bar | corner（Duo 展开竖屏）
+  "topChromeHeight": 44
+}
+// 非折叠设备只有 { "isFoldable": false }；zl.system.getSystemSetting() 返回
+{ "deviceOrientation": "portrait", "foldable": { ...FoldableInfo } }
 
 // zl.system.getLayoutInfo()
 {

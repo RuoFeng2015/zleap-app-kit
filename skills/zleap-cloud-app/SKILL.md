@@ -113,7 +113,7 @@ cd my-mini && npm run login && npm run deploy
 
 | 模块 | 能做什么 |
 | --- | --- |
-| `zl.system` | `getWindowInfo` / `getDeviceInfo` / `getAppBaseInfo` / `getMenuButtonBoundingClientRect` / `getLaunchOptions` / `getSystemSetting` / `canIUse` / `getLayoutInfo`；事件 `onWindowResize` / `onThemeChange` / `onAppShow` / `onAppHide` / `onKeyboardHeightChange` |
+| `zl.system` | `getWindowInfo` / `getDeviceInfo` / `getAppBaseInfo` / `getMenuButtonBoundingClientRect` / `getLaunchOptions` / `getSystemSetting`（含折叠形态 `foldable`）/ `canIUse` / `getLayoutInfo` / `getFoldableInfo`（1.6.0，下一版 SDK）；事件 `onWindowResize` / `onThemeChange` / `onAppShow` / `onAppHide` / `onKeyboardHeightChange` / `foldChange`（下一版 SDK） |
 | `zl.ui` | `showToast` / `hideToast` / `showLoading` / `hideLoading` / `showModal` / `showActionSheet` / `setNavigationBarTitle` / `setNavigationBarColor` |
 | `zl.nav` | `exit` / `restart`；`managed` 路由：`navigateTo` / `redirectTo` / `reLaunch` / `switchTab` / `navigateBack` / `getCurrentPages` / `goHome` / `onPageChange`；`history` 路由：`bindHistory` / `reportRoute` / `onBackRequest` / `completeBack`；`setLeaveAlert` |
 | `zl.storage` | `get` / `set` / `remove` / `clear` / `getInfo`（按账号 + 安装隔离的本地存储，**不是 `localStorage`**） |
@@ -124,7 +124,7 @@ cd my-mini && npm run login && npm run deploy
 
 **manifest 手机字段**（都在 `runtime.ui.mobile`，严格模式，多写一个未知字段就 `MANIFEST_UNSUPPORTED`）
 
-- `navigationStyle`（`default` / `custom`）、`navigationBar`（默认样式的 title / backgroundColor / textStyle）、`backgroundColor`、`orientation`（`portrait` / `auto`）、`maxWidth`（宽屏限宽，PC 窗口也按它，缺省 375）；
+- `navigationStyle`（`default` / `custom`）、`navigationBar`（默认样式的 title / backgroundColor / textStyle）、`backgroundColor`、`orientation`（`portrait` / `auto`；折叠屏不按它锁方向）、`maxWidth`（宽屏限宽，PC 窗口也按它，缺省 375；zleap-app 里 Duo 展开横屏未声明时默认 480、手机与半折叠不套）；
 - `routing`：`mode: "managed"` + `initialRoute` + `tabBarRoutes` + `pages`（`title` / `navigationStyle` / `backgroundColor` / `presentation: push|modal|none`）——新的多页应用首选；`single` 是旧行为；`history` 接应用自己的路由；
 - `minHostApi`（如 `1.2.0`，低于它启动失败 `HOST_TOO_OLD`）、`requiredApis`（启动预检的**宿主方法名**数组：`ui.showToast`、`system.getLaunchOptions`、`nav.switchTab`、`storage.get`……缺一个启动失败 `FEATURE_UNAVAILABLE`，写错名等于缺能力）；
 - `quickActions` / `widgets` / `actions`：入口声明（应用内绝对路径，不带查询串，不授予任何数据权限）；`actions` 的 `allowFrom` / `assistant` / `effect` / `mode` / `input` 决定跨应用和助手怎么调；

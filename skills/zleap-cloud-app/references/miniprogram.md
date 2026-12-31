@@ -122,6 +122,29 @@ npm run deploy
 
 `create-zleap-app --mobile` 生成的样式里已经带上这一条。
 
+### 折叠屏（iPhone Duo）
+
+只在"仅移动端"小程序里出现，是普通手机之上的几种额外形态，不要为它改掉手机上的原布局。
+`zl.system.getSystemSetting()` 的 `foldable` 字段（宿主协议 1.6.0 起；旧 SDK 原样透传）和
+`zl.system.getFoldableInfo()` 给出当前形态，变化时宿主发 `foldChange` 事件：
+
+```js
+const { foldable } = await zl.system.getSystemSetting();
+// foldable: { isFoldable, display, hinge, pose, division?, occlusion?, topChrome, topChromeHeight }
+//   pose: cover（合上外屏）/ flat（平放展开）/ book（半折、竖折痕）/ laptop（半折、横折痕）
+```
+
+- **展开横屏**：宿主把画布限宽居中（`maxWidth`，缺省 480），两侧留深色底；`getWindowInfo()` 的
+  `screenWidth` 就是画布宽度，`safeAreaInsets.left/right` 已按画布换算（通常是 0）。
+- **展开竖屏**：顶部是 `topChrome: 'corner'`——宿主把标题和胶囊收进状态区同一带，和系统角标并排。
+  `menuButton.top` 可能小于 `statusBarHeight`，自定义导航按 `menuButton` 对齐，不要用
+  `statusBarHeight + 44` 推导航栏高度。
+- **半折叠**：`pose` 是 `book` / `laptop` 时用 `division`（画布坐标的折痕带）把内容切成两栏，
+  各占一半并避让折痕；`active: false` 的 `division` 是平放后的残留读数，忽略它。
+- **定布局用 `pose`，别用宽度断点**：书式、笔记本式、平放可能同尺寸，宽度断点分不出来。
+- 宿主不再因 `orientation: "portrait"` 锁方向，旋转由窗口信息与 `foldChange` 通知。
+- CSS 变量 `--zl-fold-pose` 等随下一版 SDK 提供；现在用上面的接口。
+
 ### 先握手，再探测能力
 
 - 启动时先 `await zl.system.getWindowInfo()`（任何一个 `zl.system` 信息接口都行）完成握手，之后 `zl.system.canIUse('ui.showModal')` 才有结果；
@@ -191,8 +214,8 @@ else if (!window.confirm('确定删除吗？')) return; // 桌面沙箱里 windo
 | `navigationStyle`   | `default`   | `default` 宿主画导航栏 / `custom` 应用自己画（只剩右上角胶囊）                                              |
 | `navigationBar`     | —           | 仅 `default` 样式：`title`（1–20 字，缺省取应用名）、`backgroundColor`（`#rrggbb`）、`textStyle`（`black` / `white`） |
 | `backgroundColor`   | —           | WebView 背景与加载间隙，`#rrggbb`                                                                           |
-| `orientation`       | `portrait`  | `portrait` 固定竖屏 / `auto` 允许旋转                                                                       |
-| `maxWidth`          | —           | 320–1200；宽屏（平板、PC 浏览器里打开手机版）限宽，PC 打开时窗口宽度也按它，缺省 375                        |
+| `orientation`       | `portrait`  | `portrait` 固定竖屏 / `auto` 允许旋转；折叠屏（iPhone Duo）上宿主跟随设备姿态，不按它锁方向              |
+| `maxWidth`          | —           | 320–1200；宽屏（平板、iPhone Duo 内屏、PC 浏览器里打开手机版）限宽，PC 打开时窗口宽度也按它，缺省 375；zleap-app 里手机与半折叠不套，Duo 展开横屏未声明时默认 480 |
 | `minHostApi`        | `1.0.0`     | 需要的宿主协议下限（semver）。低于它启动失败 `HOST_TOO_OLD`（「请升级 App 后再试」）                         |
 | `requiredApis`      | `[]`        | 启动预检的宿主方法名列表（如 `ui.showToast`、`system.getLaunchOptions`）。缺任何一项启动失败 `FEATURE_UNAVAILABLE` |
 | `routing`           | —           | 路由模式与页面样式，见上一节                                                                                |
@@ -252,7 +275,7 @@ else if (!window.confirm('确定删除吗？')) return; // 桌面沙箱里 windo
 
 | 模块                                                          | 做什么                                                                                  | 微信对应                                         |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `zl.system`                                                   | 窗口 / 设备 / 应用信息、胶囊矩形、启动参数、`canIUse`、`getLayoutInfo`，尺寸 / 主题 / 前后台事件 | `wx.getWindowInfo`、`wx.getLaunchOptionsSync` 等 |
+| `zl.system`                                                   | 窗口 / 设备 / 应用信息、胶囊矩形、启动参数、`canIUse`、`getLayoutInfo`、折叠形态（`getSystemSetting().foldable` / `getFoldableInfo`），尺寸 / 主题 / 前后台 / `foldChange` 事件 | `wx.getWindowInfo`、`wx.getLaunchOptionsSync` 等 |
 | `zl.ui`                                                       | toast、loading、模态、操作表、导航栏标题 / 颜色                                          | `wx.showToast`、`wx.showModal`、`wx.setNavigationBarTitle` 等 |
 | `zl.nav`                                                      | 退出、重新进入（`exit` / `restart`）；路由（`navigateTo` 等，见上）                       | `wx.exitMiniProgram`、`wx.navigateTo`            |
 | `zl.auth.getSetting`                                          | 只返回用户**已同意**的授权范围（不暴露「拒绝过」）                                       | `wx.getSetting`                                  |
@@ -289,7 +312,7 @@ else if (!window.confirm('确定删除吗？')) return; // 桌面沙箱里 windo
 | zleap-app 面板里找不到自己的应用                            | manifest 没写 `runtime.ui.mobile.enabled: true`（是仅 PC 应用，不会出现在移动端）；或目录缓存还没过期 → 等 60 秒重新展开面板；或装到了别的账号 / 部署没成功（`npm run status`） |
 | PC 应用中心/桌面看不到自己的应用                            | manifest 声明了仅移动端（`platform: "mobile"` 或 `mobile.enabled: true`）；PC 应用中心与桌面不展示，请用 zleap-app 打开 |
 | 启动即失败「该应用需要 X，当前版本不支持」                  | `requiredApis` 里写了宿主没有的方法，或没有在 `host_api.requires` 声明它需要的能力，或当前渠道关了 `native` 级。看 `canIUse` 与参考页「需要声明」 |
-| 启动即失败「请升级 App 后再试」                             | `minHostApi` 高于当前 zleap-app 的宿主协议版本（现在 1.4.0）                                                                                    |
+| 启动即失败「请升级 App 后再试」                             | `minHostApi` 高于当前 zleap-app 的宿主协议版本（现在 1.6.0）                                                                                    |
 | 调 `zl.ui.*` / `zl.system.*` 返回 `UNSUPPORTED_OPERATION`   | 在桌面端调用（`canIUse` 为 false），或该能力在 App Store 渠道被关闭                                                                             |
 | 调 `zl.system.*` 返回 `CALL_TIMEOUT`                        | 没有在宿主里运行（浏览器直接打开）；用 `npm run preview` 看界面，真机用 zleap-app                                                               |
 | 页面数据一直「还没就绪」/ 读不到集合                        | 第一次打开时的「获取云数据访问权限」面板没勾选保存；或开发环境 / 数据库还在开通（`npm run status`）               |
